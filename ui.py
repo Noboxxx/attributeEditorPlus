@@ -1,275 +1,24 @@
-from functools import partial
-
+import json
 from PySide2 import QtWidgets
 from maya import cmds
-from .utils import get_maya_main_window
+
+from .plug_item import (
+    ATTRIBUTE_TO_CATEGORY,
+    DEFAULT_CATEGORY,
+    CATEGORY_INFO,
+    get_plug_widget, PlugWidget
+)
+from .utils import (
+    get_maya_main_window,
+    Nodes,
+    ScriptJob, copy_to_clipboard
+)
 
 
 def create_passthrough_widget(layout):
     widget = QtWidgets.QWidget()
     widget.setLayout(layout)
     return widget
-
-
-class PlugWidget(QtWidgets.QWidget):
-
-    def __init__(self, plug):
-        super().__init__()
-        self.plug = plug
-
-        self.source_connection_button = QtWidgets.QPushButton('in')
-        self.source_connection_button.setMaximumSize(50, 50)
-
-        self.destination_connection_button = QtWidgets.QPushButton('out')
-        self.destination_connection_button.setMaximumSize(50, 50)
-
-        self.value_widget = self.create_value_widget()
-        self.post_create_value_widget()
-
-        main_layout = QtWidgets.QHBoxLayout()
-        # main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.addWidget(self.value_widget)
-        main_layout.addStretch()
-        main_layout.addWidget(self.source_connection_button)
-        main_layout.addWidget(self.destination_connection_button)
-
-        self.setLayout(main_layout)
-
-    def create_value_widget(self):
-        raise NotImplementedError
-
-    def post_create_value_widget(self):
-        self.connect_update_scene_value()
-
-        if cmds.getAttr(self.plug, lock=True):
-            self.value_widget.setEnabled(False)
-
-        source_connections = cmds.listConnections(self.plug, source=True, destination=False)
-        if not source_connections:
-            self.source_connection_button.setEnabled(False)
-
-        destination_connections = cmds.listConnections(self.plug, source=False, destination=True)
-        if not destination_connections:
-            self.destination_connection_button.setEnabled(False)
-
-    def connect_update_scene_value(self):
-        raise NotImplementedError
-
-    def set_widget_value(self, value):
-        raise NotImplementedError
-
-    def set_scene_value(self, value):
-        cmds.setAttr(self.plug, value)
-
-    def get_widget_value(self):
-        raise NotImplementedError
-
-    def get_scene_value(self):
-        return cmds.getAttr(self.plug)
-
-    def update_widget_value(self):
-        scene_value = self.get_scene_value()
-        self.set_widget_value(scene_value)
-
-    def update_scene_value(self):
-        widget_value = self.get_widget_value()
-        self.set_scene_value(widget_value)
-
-
-class StrWidget(PlugWidget):
-
-    def create_value_widget(self):
-        return QtWidgets.QLineEdit()
-
-    def connect_update_scene_value(self):
-        self.value_widget.textEdited.connect(self.update_scene_value)
-
-    def get_widget_value(self):
-        return self.value_widget.text()
-
-    def set_widget_value(self, value):
-        self.widget.setText(value)
-
-
-class IntWidget(PlugWidget):
-
-    def create_value_widget(self):
-        return QtWidgets.QSpinBox()
-
-    def connect_update_scene_value(self):
-        self.widget.valueChanged.connect(self.update_scene_value)
-
-    def get_widget_value(self):
-        return self.widget.value()
-
-    def set_widget_value(self, value):
-        self.widget.setValue(value)
-
-
-class FloatWidget(PlugWidget):
-
-    def create_value_widget(self):
-        return QtWidgets.QDoubleSpinBox()
-
-    def connect_update_scene_value(self):
-        self.value_widget.valueChanged.connect(self.update_scene_value)
-
-    def get_widget_value(self):
-        return self.value_widget.value()
-
-    def set_widget_value(self, value):
-        self.value_widget.setValue(value)
-
-
-class BoolWidget(PlugWidget):
-
-    def create_value_widget(self):
-        return QtWidgets.QCheckBox()
-
-    def connect_update_scene_value(self):
-        self.value_widget.stateChanged.connect(self.update_scene_value)
-
-    def get_widget_value(self):
-        return self.value_widget.isChecked()
-
-    def set_widget_value(self, value):
-        self.value_widget.setChecked(value)
-
-
-class EnumWidget(PlugWidget):
-
-    def create_value_widget(self):
-        plug_split = self.plug.split('.')
-        full_path = plug_split[0]
-        attribute = '.'.join(plug_split[1:])
-        enum_names_str = cmds.attributeQuery(attribute, node=full_path, listEnum=True)[0]
-        if enum_names_str is None:
-            enum_names_str = ''
-        enum_names = enum_names_str.split(':')
-
-        combo_box = QtWidgets.QComboBox()
-        combo_box.addItems(enum_names)
-
-        return combo_box
-
-    def connect_update_scene_value(self):
-        self.value_widget.currentIndexChanged.connect(self.update_scene_value)
-
-    def get_widget_value(self):
-        return self.value_widget.currentIndex()
-
-    def set_widget_value(self, value):
-        self.value_widget.setCurrentIndex(value)
-
-
-class UnknownWidget(PlugWidget):
-    def create_value_widget(self):
-        label = QtWidgets.QLabel('Unknown')
-        return label
-
-    def connect_update_scene_value(self):
-        ...
-
-    def get_widget_value(self):
-        return None
-
-    def set_widget_value(self, value):
-        ...
-
-    def get_scene_value(self):
-        return None
-
-    def set_scene_value(self, value):
-        ...
-
-
-ATTRIBUTE_TYPE_TO_PLUG_WIDGET_TYPE = {
-    'doubleLinear': 'float',
-    'doubleAngle': 'float',
-    'double': 'float',
-}
-
-WIDGET_TYPE_TO_PLUG_WIDGET_CLS = {
-    'str': StrWidget,
-    'float': FloatWidget,
-    'int': IntWidget,
-    'bool': BoolWidget,
-    'enum': EnumWidget,
-    'unknown': UnknownWidget
-}
-
-
-def get_value_widget(plug: str):
-    print(f'{plug=}')
-    attribute_type = cmds.getAttr(plug, type=True)
-    print(f'{attribute_type=}')
-    widget_type = ATTRIBUTE_TYPE_TO_PLUG_WIDGET_TYPE.get(attribute_type, attribute_type)
-    print(f'{widget_type=}')
-    widget_cls = WIDGET_TYPE_TO_PLUG_WIDGET_CLS.get(widget_type, None)
-    if widget_cls is None:
-        widget_cls = WIDGET_TYPE_TO_PLUG_WIDGET_CLS['unknown']
-    print(f'{widget_cls=}')
-
-    widget = widget_cls(plug)
-    print(f'{widget=}')
-    return widget
-
-
-class Nodes(list):
-
-    def get_names(self):
-        return [x.name for x in self]
-
-    def get_full_names(self):
-        return [x.full_name for x in self]
-
-    @classmethod
-    def ls(cls, *args, **kwargs):
-        full_paths = cmds.ls(*args, long=True, **kwargs)
-        nodes = cls.get_nodes(full_paths)
-        return nodes
-
-    @classmethod
-    def listRelatives(cls, *args, **kwargs):
-        full_paths = cmds.listRelatives(*args, fullPath=True, **kwargs)
-        nodes = cls.get_nodes(full_paths)
-        return nodes
-
-    @classmethod
-    def get_nodes(cls, full_paths):
-        nodes = cls()
-        for full_path in full_paths:
-            node = Node(full_path)
-            nodes.append(node)
-        return nodes
-
-
-class Node(str):
-    """
-    ↓ path -- ↓
-    ↓ full_path ------------------------------------ ↓
-    |path|path|root_namespace:namespace:namespace:name
-               ↑ full_name ------------------------- ↑
-               ↑ namespaces -------------------- ↑
-    """
-
-    @property
-    def path(self):
-        full_path_split = self.split('|')
-        full_path_split.pop()
-
-        if full_path_split:
-            return '|'.join(full_path_split)
-
-        return ''
-
-    @property
-    def name(self):
-        return self.full_name.split(':')[-1]
-
-    @property
-    def full_name(self):
-        return self.split('|')[-1]
 
 
 class AttributeLayout(QtWidgets.QFormLayout):
@@ -280,6 +29,34 @@ class AttributeLayout(QtWidgets.QFormLayout):
             widget.deleteLater()
 
 
+class AttributeTreeWidget(QtWidgets.QTreeWidget):
+    def __init__(self):
+        super().__init__()
+        self.setSelectionMode(self.SelectionMode.ExtendedSelection)
+        self.setHeaderLabels(('attribute', 'value'))
+
+    def contextMenuEvent(self, event):
+        copy_selected_attribute_names_action = QtWidgets.QAction(
+            'Copy attribute names to clipboard',
+            self
+        )
+        copy_selected_attribute_names_action.triggered.connect(self.copy_selected_attribute_names)
+
+        menu = QtWidgets.QMenu(self)
+        menu.addAction(copy_selected_attribute_names_action)
+        menu.exec_(event.globalPos())
+
+    def copy_selected_attribute_names(self):
+        attribute_names = [
+            x.attribute for x in self.selectedItems()
+            if isinstance(self.itemWidget(x, 0), PlugWidget)
+        ]
+
+        attribute_names_str = ', '.join(attribute_names)
+        copy_to_clipboard(attribute_names_str)
+
+
+
 class AttributeEditorPlus(QtWidgets.QWidget):
 
     def __init__(self):
@@ -288,13 +65,13 @@ class AttributeEditorPlus(QtWidgets.QWidget):
         self.selected_nodes_line = QtWidgets.QLineEdit()
         self.selected_nodes_line.setReadOnly(True)
 
-        self.attribute_layout = AttributeLayout()
+        self.selected_nodes_list = QtWidgets.QListWidget()
 
-        attribute_layout_widget = create_passthrough_widget(self.attribute_layout)
+        self.attribute_tree = AttributeTreeWidget()
 
         scroll_area = QtWidgets.QScrollArea()
         scroll_area.setWidgetResizable(True)
-        scroll_area.setWidget(attribute_layout_widget)
+        scroll_area.setWidget(self.attribute_tree)
 
         main_layout = QtWidgets.QVBoxLayout()
         main_layout.addWidget(self.selected_nodes_line)
@@ -302,27 +79,88 @@ class AttributeEditorPlus(QtWidgets.QWidget):
 
         self.setLayout(main_layout)
 
-    def reload(self):
-        self.attribute_layout.clear()
+        self.script_jobs = [
+            ScriptJob(event_name='SelectionChanged', func=self.reload),
+        ]
 
-        selection = Nodes.ls(sl=True)
-        if not selection:
+    def reload_nodes(self, nodes):
+        self.selected_nodes_line.setText(', '.join(nodes.get_full_names()))
+        # self.selected_nodes_line.setToolTip('\n'.join(nodes.get_full_names()))
+
+        self.selected_nodes_list.clear()
+        for node in nodes:
+            list_item = QtWidgets.QListWidgetItem()
+            list_item.setText(str(node))
+
+            self.selected_nodes_list.addItem(list_item)
+
+    def reload_attributes(self, node):
+        self.attribute_tree.clear()
+
+        if node is None:
             return
 
-        self.selected_nodes_line.setText(', '.join(selection.get_full_names()))
-        self.selected_nodes_line.setToolTip('\n'.join(selection.get_full_names()))
-
-        node = selection[-1]
         attributes = [
             x for x in cmds.listAttr(node)
             if cmds.objExists(f'{node}.{x}')
+            if '.' not in x
         ]
-        attributes.sort()
+
+        category_to_plug_widgets = dict()
         for attribute in attributes:
-            plug = f'{node}.{attribute}'
-            widget = get_value_widget(plug)
-            widget.update_widget_value()
-            self.attribute_layout.addRow(attribute, widget)
+            category = ATTRIBUTE_TO_CATEGORY.get(attribute, DEFAULT_CATEGORY)
+
+            plug_widget = get_plug_widget(node, attribute)
+            plug_widget.update_widget_value()
+
+            if not category in category_to_plug_widgets:
+                category_to_plug_widgets[category] = list()
+
+            category_to_plug_widgets[category].append(plug_widget)
+
+        category_to_plug_widgets = dict(
+            sorted(
+                category_to_plug_widgets.items(),
+                key=lambda kv: CATEGORY_INFO[kv[0]]['position']
+            )
+        )
+
+        for category, plug_widgets in category_to_plug_widgets.items():
+            category_tree_item = QtWidgets.QTreeWidgetItem()
+            category_tree_item.setText(0, category)
+
+            self.attribute_tree.addTopLevelItem(category_tree_item)
+            category_tree_item.setExpanded(CATEGORY_INFO[category]['expanded'])
+
+            for plug_widget in plug_widgets:
+                plug_tree_item = QtWidgets.QTreeWidgetItem()
+                plug_tree_item.setText(0, plug_widget.attribute)
+
+                tool_tip = f'{plug_widget.attribute} = {json.dumps(plug_widget.get_info(), indent=4)}'
+                plug_tree_item.setToolTip(0, tool_tip)
+
+                category_tree_item.addChild(plug_tree_item)
+                self.attribute_tree.setItemWidget(plug_tree_item, 1, plug_widget)
+
+    def reload(self):
+        selection = Nodes.ls(sl=True)
+        self.reload_nodes(selection)
+
+        node = selection[-1] if selection else None
+        self.reload_attributes(node)
+
+    def hideEvent(self, event):
+        for script_job in self.script_jobs:
+            script_job.stop()
+
+        super().hideEvent(event)
+
+    def showEvent(self, event):
+        print('ping')
+        for script_job in self.script_jobs:
+            script_job.start()
+
+        super().showEvent(event)
 
 
 class AttributeEditorPlusWindow(QtWidgets.QDialog):
