@@ -47,14 +47,13 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
         menu.exec_(event.globalPos())
 
     def copy_selected_attribute_names(self):
-        attribute_names = [
-            x.attribute for x in self.selectedItems()
-            if isinstance(self.itemWidget(x, 0), PlugWidget)
-        ]
+        attribute_names = list()
+        for item in self.selectedItems():
+            widget = self.itemWidget(item, 1)
+            if isinstance(widget, PlugWidget):
+                attribute_names.append(widget.attribute)
 
-        attribute_names_str = ', '.join(attribute_names)
-        copy_to_clipboard(attribute_names_str)
-
+        copy_to_clipboard(str(attribute_names))
 
 
 class AttributeEditorPlus(QtWidgets.QWidget):
@@ -104,6 +103,8 @@ class AttributeEditorPlus(QtWidgets.QWidget):
             x for x in cmds.listAttr(node)
             if cmds.objExists(f'{node}.{x}')
             if '.' not in x
+            # TODO : maybe its better to parent children to their parents instead of ignoring them
+            if not cmds.attributeQuery(x, node=node, listParent=True)
         ]
 
         category_to_plug_widgets = dict()

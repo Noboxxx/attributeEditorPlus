@@ -103,7 +103,7 @@ class ScriptJob:
 def copy_to_clipboard(text):
     if not text:
         raise Exception('Text is empty')
-    
-    cmd = f'{text} | clip'
+
+    cmd = f'echo {text} | clip'
     print(cmd)
     subprocess.check_call(cmd, shell=True)

@@ -289,18 +289,80 @@ ATTRIBUTE_TO_CATEGORY = {
     'overrideRGBColors': 'displayColor',
     'overrideColor': 'displayColor',
     'overrideColorRGB': 'displayColor',
+
+    'boundingBox': 'boundingBox',
+    'boundingBoxMin': 'boundingBox',
+    'boundingBoxMax': 'boundingBox',
+    'boundingBoxSize': 'boundingBox',
+    'center': 'boundingBox',
+
+    'matrix': 'matrix',
+    'inverseMatrix': 'matrix',
+    'worldMatrix': 'matrix',
+    'worldInverseMatrix': 'matrix',
+    'parentMatrix': 'matrix',
+    'parentInverseMatrix': 'matrix',
+    'offsetParentMatrix': 'matrix',
+    'dagLocalMatrix': 'matrix',
+    'dagLocalInverseMatrix': 'matrix',
+    'xformMatrix': 'matrix',
+
+    'ghosting': 'ghost',
+    'ghostingMode': 'ghost',
+    'ghostCustomSteps': 'ghost',
+    'ghostPreFrames': 'ghost',
+    'ghostPostFrames': 'ghost',
+    'ghostsStep': 'ghost',
+    'ghostFrames': 'ghost',
+    'ghostOpacityRange': 'ghost',
+    'ghostFarOpacity': 'ghost',
+    'ghostNearOpacity': 'ghost',
+    'ghostColorPre': 'ghost',
+    'ghostColorPost': 'ghost',
+    'ghostDriver': 'ghost',
+    'ghostUseDriver': 'ghost',
+
+    'minTransLimit': 'transformLimit',
+    'maxTransLimit': 'transformLimit',
+    'minTransLimitEnable': 'transformLimit',
+    'maxTransLimitEnable': 'transformLimit',
+    'minRotLimit': 'transformLimit',
+    'maxRotLimit': 'transformLimit',
+    'minRotLimitEnable': 'transformLimit',
+    'maxRotLimitEnable': 'transformLimit',
+    'minScaleLimit': 'transformLimit',
+    'maxScaleLimit': 'transformLimit',
+    'minScaleLimitEnable': 'transformLimit',
+    'maxScaleLimitEnable': 'transformLimit',
 }
 
 DEFAULT_CATEGORY = 'unknown'
 
 CATEGORY_INFO = {
+
     'transform': {
         'position': 0,
         'expanded': True,
     },
-    'displayColor': {
+    'transformLimit': {
         'position': 10,
-        'expanded': True,
+        'expanded': False,
+    },
+    'displayColor': {
+        'position': 20,
+        'expanded': False,
+    },
+    'matrix': {
+        'position': 30,
+        'expanded': False,
+    },
+    'ghost': {
+        'position': 40,
+        'expanded': False,
+    },
+    'boundingBox': {
+        'position': 50,
+        'expanded': False,
     },
     DEFAULT_CATEGORY: {
         'position': 10_000,
