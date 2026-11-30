@@ -13,10 +13,12 @@ def get_plug_widget(node: Node, attribute: str):
         cmds.warning(f'Unable to get type of {plug!r} → {e}')
         attribute_type = None
 
-    widget_type = ATTRIBUTE_TYPE_TO_PLUG_WIDGET_TYPE.get(attribute_type, attribute_type)
-    widget_cls = WIDGET_TYPE_TO_PLUG_WIDGET_CLS.get(widget_type, None)
+    # attr name to widget
+    widget_cls = ATTRIBUTE_NAME_TO_WIDGET_CLS.get(attribute, None)
+
+    # attribute type to widget
     if widget_cls is None:
-        widget_cls = WIDGET_TYPE_TO_PLUG_WIDGET_CLS['unknown']
+        widget_cls = ATTRIBUTE_TYPE_TO_WIDGET_CLS.get(attribute_type, DEFAULT_WIDGET_CLS)
 
     widget = widget_cls(node, attribute)
     return widget
@@ -309,6 +311,28 @@ class MeshWidget(PlugWidget):
         ...
 
 
+class RGBWidget(PlugWidget):
+    ...
+    VALUE_WIDGET_TYPE = QtWidgets.QLabel
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.value_widget.setText('color')
+
+    def get_widget_value(self):
+        return None
+
+    def set_widget_value(self, value):
+        ...
+
+    def get_scene_value(self):
+        return None
+
+    def set_scene_value(self, value):
+        ...
+
+
 ATTRIBUTE_TO_CATEGORY = {
     'translate': 'transform',
     'rotate': 'transform',
@@ -410,60 +434,54 @@ CATEGORY_INFO = {
     },
     'transformLimit': {
         'position': 10,
-        'expanded': False,
     },
     'mesh': {
         'position': 20,
-        'expanded': False,
     },
     'display': {
         'position': 30,
-        'expanded': False,
     },
     'matrix': {
         'position': 40,
-        'expanded': False,
     },
     'ghost': {
         'position': 50,
-        'expanded': False,
     },
     'pivot': {
         'position': 60,
-        'expanded': False,
     },
     'boundingBox': {
         'position': 70,
-        'expanded': False,
     },
     'nodeBehavior': {
         'position': 80,
-        'expanded': False,
     },
     DEFAULT_CATEGORY: {
         'position': 10_000,
-        'expanded': False,
     },
 }
 
-ATTRIBUTE_TYPE_TO_PLUG_WIDGET_TYPE = {
-    'doubleLinear': 'float',
-    'doubleAngle': 'float',
-    'double': 'float',
-    'long': 'int',
-    'short': 'int',
-    'byte': 'int',
-    'float3': 'vector3float',
-    'double3': 'vector3float',
+ATTRIBUTE_NAME_TO_WIDGET_CLS = {
+    'outlinerColor': RGBWidget
 }
-WIDGET_TYPE_TO_PLUG_WIDGET_CLS = {
+
+DEFAULT_WIDGET_CLS = UnknownWidget
+
+ATTRIBUTE_TYPE_TO_WIDGET_CLS = {
     'string': StrWidget,
     'float': FloatWidget,
+    'doubleLinear': FloatWidget,
+    'doubleAngle': FloatWidget,
+    'double': 'float',
     'int': IntWidget,
+    'long': IntWidget,
+    'short': IntWidget,
+    'byte': IntWidget,
     'bool': BoolWidget,
     'enum': EnumWidget,
     'message': MessageWidget,
     'vector3float': Vector3FloatWidget,
+    'float3': Vector3FloatWidget,
+    'double3': Vector3FloatWidget,
     'mesh': MeshWidget,
-    'unknown': UnknownWidget,
 }

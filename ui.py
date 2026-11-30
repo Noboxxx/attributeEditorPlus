@@ -175,7 +175,7 @@ class AttributeEditorPlus(QtWidgets.QWidget):
         for category, plug_widgets in category_to_plug_widgets.items():
             category_item = self.attribute_tree.add_category_item(
                 name=category,
-                expanded=CATEGORY_INFO[category]['expanded']
+                expanded=CATEGORY_INFO[category].get('expanded', False)
             )
 
             for plug_widget in plug_widgets:
