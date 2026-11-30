@@ -7,7 +7,12 @@ from maya import cmds
 
 def get_plug_widget(node: Node, attribute: str):
     plug = f'{node}.{attribute}'
-    attribute_type = cmds.getAttr(plug, type=True)
+    try:
+        attribute_type = cmds.getAttr(plug, type=True)
+    except Exception as e:
+        cmds.warning(f'Unable to get type of {plug!r} → {e}')
+        attribute_type = None
+
     widget_type = ATTRIBUTE_TYPE_TO_PLUG_WIDGET_TYPE.get(attribute_type, attribute_type)
     widget_cls = WIDGET_TYPE_TO_PLUG_WIDGET_CLS.get(widget_type, None)
     if widget_cls is None:
@@ -69,10 +74,16 @@ class PlugWidget(QtWidgets.QWidget):
             value = cmds.getAttr(self.plug)
         except Exception:
             value = None
+
+        try:
+            type_ = cmds.getAttr(self.plug, type=True)
+        except Exception:
+            type_ = None
+
         print(self.plug)
         info = {
             'longName': self.attribute,
-            'type': cmds.getAttr(self.plug, type=True),
+            'type': type_,
             'attributeType': cmds.addAttr(self.plug, q=True, attributeType=True),
             'dataType': cmds.addAttr(self.plug, q=True, dataType=True),
             'value': value,
@@ -277,6 +288,27 @@ class MessageWidget(PlugWidget):
         ...
 
 
+class MeshWidget(PlugWidget):
+    VALUE_WIDGET_TYPE = QtWidgets.QLabel
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.value_widget.setText('mesh')
+
+    def get_widget_value(self):
+        return None
+
+    def set_widget_value(self, value):
+        ...
+
+    def get_scene_value(self):
+        return None
+
+    def set_scene_value(self, value):
+        ...
+
+
 ATTRIBUTE_TO_CATEGORY = {
     'translate': 'transform',
     'rotate': 'transform',
@@ -284,11 +316,21 @@ ATTRIBUTE_TO_CATEGORY = {
     'shear': 'transform',
     'visibility': 'transform',
     'rotateOrder': 'transform',
+    'inheritsTransform': 'transform',
+    'offsetParentMatrix': 'transform',
 
-    'overrideEnabled': 'displayColor',
-    'overrideRGBColors': 'displayColor',
-    'overrideColor': 'displayColor',
-    'overrideColorRGB': 'displayColor',
+    'overrideEnabled': 'display',
+    'overrideRGBColors': 'display',
+    'overrideColor': 'display',
+    'overrideColorRGB': 'display',
+    'displayHandle': 'display',
+    'displayLocalAxis': 'display',
+    'lodVisibility': 'display',
+    'hideOnPlayback': 'display',
+    'template': 'display',
+    'hiddenInOutliner': 'display',
+    'useOutlinerColor': 'display',
+    'outlinerColor': 'display',
 
     'boundingBox': 'boundingBox',
     'boundingBoxMin': 'boundingBox',
@@ -302,7 +344,6 @@ ATTRIBUTE_TO_CATEGORY = {
     'worldInverseMatrix': 'matrix',
     'parentMatrix': 'matrix',
     'parentInverseMatrix': 'matrix',
-    'offsetParentMatrix': 'matrix',
     'dagLocalMatrix': 'matrix',
     'dagLocalInverseMatrix': 'matrix',
     'xformMatrix': 'matrix',
@@ -334,12 +375,35 @@ ATTRIBUTE_TO_CATEGORY = {
     'maxScaleLimit': 'transformLimit',
     'minScaleLimitEnable': 'transformLimit',
     'maxScaleLimitEnable': 'transformLimit',
+
+    'message': 'nodeBehavior',
+    'caching': 'nodeBehavior',
+    'frozen': 'nodeBehavior',
+    'isHistoricallyInteresting': 'nodeBehavior',
+    'nodeState': 'nodeBehavior',
+    'binMembership': 'nodeBehavior',
+    'affects': 'nodeBehavior',
+    'affectedBy': 'nodeBehavior',
+
+    'rotatePivot': 'pivot',
+    'rotatePivotTranslate': 'pivot',
+    'scalePivot': 'pivot',
+    'scalePivotTranslate': 'pivot',
+    'transMinusRotatePivot': 'pivot',
+    'displayScalePivot': 'pivot',
+    'displayRotatePivot': 'pivot',
+
+    'geometry': 'mesh',
+    'intermediateObject': 'mesh',
+    'worldMesh': 'mesh',
+    'outMesh': 'mesh',
+    'inMesh': 'mesh',
+
 }
 
 DEFAULT_CATEGORY = 'unknown'
 
 CATEGORY_INFO = {
-
     'transform': {
         'position': 0,
         'expanded': True,
@@ -348,20 +412,32 @@ CATEGORY_INFO = {
         'position': 10,
         'expanded': False,
     },
-    'displayColor': {
+    'mesh': {
         'position': 20,
         'expanded': False,
     },
-    'matrix': {
+    'display': {
         'position': 30,
         'expanded': False,
     },
-    'ghost': {
+    'matrix': {
         'position': 40,
         'expanded': False,
     },
-    'boundingBox': {
+    'ghost': {
         'position': 50,
+        'expanded': False,
+    },
+    'pivot': {
+        'position': 60,
+        'expanded': False,
+    },
+    'boundingBox': {
+        'position': 70,
+        'expanded': False,
+    },
+    'nodeBehavior': {
+        'position': 80,
         'expanded': False,
     },
     DEFAULT_CATEGORY: {
@@ -388,5 +464,6 @@ WIDGET_TYPE_TO_PLUG_WIDGET_CLS = {
     'enum': EnumWidget,
     'message': MessageWidget,
     'vector3float': Vector3FloatWidget,
+    'mesh': MeshWidget,
     'unknown': UnknownWidget,
 }

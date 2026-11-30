@@ -35,6 +35,35 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
         self.setSelectionMode(self.SelectionMode.ExtendedSelection)
         self.setHeaderLabels(('attribute', 'value'))
 
+        self.category_items = dict()
+        self.plug_items = dict()
+        self.plug_widgets = dict()
+
+    def add_category_item(self, name: str, expanded: bool):
+        category_item = QtWidgets.QTreeWidgetItem()
+        category_item.setText(0, name)
+
+        self.addTopLevelItem(category_item)
+        self.category_items[name] = category_item
+
+        category_item.setExpanded(expanded)
+
+        return category_item
+
+    def add_plug_widget(self, plug_widget: PlugWidget, category_item:QtWidgets.QTreeWidgetItem):
+        tool_tip = f'{plug_widget.attribute} = {json.dumps(plug_widget.get_info(), indent=4)}'
+
+        plug_item = QtWidgets.QTreeWidgetItem()
+        plug_item.setText(0, plug_widget.attribute)
+        plug_item.setToolTip(0, tool_tip)
+
+        category_item.addChild(plug_item)
+        self.plug_items[plug_widget.plug] = plug_item
+        self.plug_widgets[plug_widget.plug] = plug_widget
+
+        self.setItemWidget(plug_item, 1, plug_widget)
+        return plug_item
+
     def contextMenuEvent(self, event):
         copy_selected_attribute_names_action = QtWidgets.QAction(
             'Copy attribute names to clipboard',
@@ -55,6 +84,18 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
 
         copy_to_clipboard(str(attribute_names))
 
+    def filter_attributes_by_pattern(self, text):
+        for plug_item in self.plug_items.values():
+            text_in_item_text = text.lower() in plug_item.text(0).lower()
+            plug_item.setHidden(not text_in_item_text)
+
+        for category_item in self.category_items.values():
+            visible_plug_items = [
+                category_item.child(i) for i in range(category_item.childCount())
+                if not category_item.child(i).isHidden()
+            ]
+            category_item.setHidden(not visible_plug_items)
+
 
 class AttributeEditorPlus(QtWidgets.QWidget):
 
@@ -68,12 +109,17 @@ class AttributeEditorPlus(QtWidgets.QWidget):
 
         self.attribute_tree = AttributeTreeWidget()
 
+        self.attribute_filter_line = QtWidgets.QLineEdit()
+        self.attribute_filter_line.setPlaceholderText('filter')
+        self.attribute_filter_line.textChanged.connect(self.attribute_tree.filter_attributes_by_pattern)
+
         scroll_area = QtWidgets.QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_area.setWidget(self.attribute_tree)
 
         main_layout = QtWidgets.QVBoxLayout()
         main_layout.addWidget(self.selected_nodes_line)
+        main_layout.addWidget(self.attribute_filter_line)
         main_layout.addWidget(scroll_area)
 
         self.setLayout(main_layout)
@@ -127,21 +173,17 @@ class AttributeEditorPlus(QtWidgets.QWidget):
         )
 
         for category, plug_widgets in category_to_plug_widgets.items():
-            category_tree_item = QtWidgets.QTreeWidgetItem()
-            category_tree_item.setText(0, category)
-
-            self.attribute_tree.addTopLevelItem(category_tree_item)
-            category_tree_item.setExpanded(CATEGORY_INFO[category]['expanded'])
+            category_item = self.attribute_tree.add_category_item(
+                name=category,
+                expanded=CATEGORY_INFO[category]['expanded']
+            )
 
             for plug_widget in plug_widgets:
-                plug_tree_item = QtWidgets.QTreeWidgetItem()
-                plug_tree_item.setText(0, plug_widget.attribute)
+                self.attribute_tree.add_plug_widget(
+                    plug_widget=plug_widget,
+                    category_item=category_item
+                )
 
-                tool_tip = f'{plug_widget.attribute} = {json.dumps(plug_widget.get_info(), indent=4)}'
-                plug_tree_item.setToolTip(0, tool_tip)
-
-                category_tree_item.addChild(plug_tree_item)
-                self.attribute_tree.setItemWidget(plug_tree_item, 1, plug_widget)
 
     def reload(self):
         selection = Nodes.ls(sl=True)
