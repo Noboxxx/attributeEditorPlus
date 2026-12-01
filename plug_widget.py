@@ -1,6 +1,5 @@
-from PySide2 import QtWidgets
-from PySide2 import QtGui
-from PySide2 import QtCore
+from PySide2 import QtWidgets, QtGui, QtCore
+from . import widgets
 from .utils import Node
 from maya import cmds
 
@@ -19,7 +18,7 @@ def get_plug_widget(node: Node, attribute: str):
     # attribute type to widget
     if widget_cls is None:
         widget_cls = ATTRIBUTE_TYPE_TO_WIDGET_CLS.get(attribute_type, DEFAULT_WIDGET_CLS)
-
+    print(widget_cls, node, attribute)
     widget = widget_cls(node, attribute)
     return widget
 
@@ -164,36 +163,18 @@ class FloatWidget(PlugWidget):
 
 
 class Vector3FloatWidget(PlugWidget):
+    VALUE_WIDGET_TYPE = widgets.Vector3FloatWidget
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-        self.x_spinbox = QtWidgets.QDoubleSpinBox()
-        self.y_spinbox = QtWidgets.QDoubleSpinBox()
-        self.z_spinbox = QtWidgets.QDoubleSpinBox()
-
-        vector3_layout = QtWidgets.QHBoxLayout()
-        vector3_layout.addWidget(self.x_spinbox)
-        vector3_layout.addWidget(self.y_spinbox)
-        vector3_layout.addWidget(self.z_spinbox)
-
-        self.value_widget.setLayout(vector3_layout)
-
-        self.x_spinbox.valueChanged.connect(self.update_scene_value)
-        self.y_spinbox.valueChanged.connect(self.update_scene_value)
-        self.z_spinbox.valueChanged.connect(self.update_scene_value)
+        self.value_widget.valuesChanged.connect(self.update_scene_value)
 
     def get_widget_value(self):
-        x = self.x_spinbox.value()
-        y = self.y_spinbox.value()
-        z = self.z_spinbox.value()
-        return x, y, z
+        return self.value_widget.get_values()
 
     def set_widget_value(self, value):
         value, = value  # TODO
-        self.x_spinbox.setValue(value[0])
-        self.y_spinbox.setValue(value[1])
-        self.z_spinbox.setValue(value[2])
+        self.value_widget.set_values(value)
 
 
 class BoolWidget(PlugWidget):
@@ -312,25 +293,32 @@ class MeshWidget(PlugWidget):
 
 
 class RGBWidget(PlugWidget):
-    ...
-    VALUE_WIDGET_TYPE = QtWidgets.QLabel
+    VALUE_WIDGET_TYPE = widgets.RGBWidget
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-        self.value_widget.setText('color')
+        self.value_widget.valuesChanged.connect(self.update_scene_value)
 
     def get_widget_value(self):
-        return None
+        return self.value_widget.get_values()
 
     def set_widget_value(self, value):
-        ...
+        value, = value  # TODO
+        self.value_widget.set_values(value)
 
-    def get_scene_value(self):
-        return None
 
-    def set_scene_value(self, value):
-        ...
+class IndexColorWidget(PlugWidget):
+    VALUE_WIDGET_TYPE = widgets.IndexColorWidget
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.value_widget.valueChanged.connect(self.update_scene_value)
+
+    def get_widget_value(self):
+        return self.value_widget.get_value()
+
+    def set_widget_value(self, value):
+        self.value_widget.set_value(value)
 
 
 ATTRIBUTE_TO_CATEGORY = {
@@ -422,7 +410,6 @@ ATTRIBUTE_TO_CATEGORY = {
     'worldMesh': 'mesh',
     'outMesh': 'mesh',
     'inMesh': 'mesh',
-
 }
 
 DEFAULT_CATEGORY = 'unknown'
@@ -462,7 +449,14 @@ CATEGORY_INFO = {
 }
 
 ATTRIBUTE_NAME_TO_WIDGET_CLS = {
-    'outlinerColor': RGBWidget
+    'outlinerColor': RGBWidget,
+    'ghostColorPre': RGBWidget,
+    'ghostColorPost': RGBWidget,
+    'objectColorRGB': RGBWidget,
+    'wireColorRGB': RGBWidget,
+    'overrideColorRGB': RGBWidget,
+    'overrideColor': IndexColorWidget,
+
 }
 
 DEFAULT_WIDGET_CLS = UnknownWidget
@@ -472,7 +466,7 @@ ATTRIBUTE_TYPE_TO_WIDGET_CLS = {
     'float': FloatWidget,
     'doubleLinear': FloatWidget,
     'doubleAngle': FloatWidget,
-    'double': 'float',
+    'double': FloatWidget,
     'int': IntWidget,
     'long': IntWidget,
     'short': IntWidget,

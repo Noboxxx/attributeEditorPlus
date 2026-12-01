@@ -2,7 +2,7 @@ import json
 from PySide2 import QtWidgets
 from maya import cmds
 
-from .plug_item import (
+from .plug_widget import (
     ATTRIBUTE_TO_CATEGORY,
     DEFAULT_CATEGORY,
     CATEGORY_INFO,
@@ -11,7 +11,8 @@ from .plug_item import (
 from .utils import (
     get_maya_main_window,
     Nodes,
-    ScriptJob, copy_to_clipboard
+    ScriptJob,
+    copy_to_clipboard
 )
 
 
@@ -150,7 +151,7 @@ class AttributeEditorPlus(QtWidgets.QWidget):
             if cmds.objExists(f'{node}.{x}')
             if '.' not in x
             # TODO : maybe its better to parent children to their parents instead of ignoring them
-            if not cmds.attributeQuery(x, node=node, listParent=True)
+            # if not cmds.attributeQuery(x, node=node, listParent=True)
         ]
 
         category_to_plug_widgets = dict()
