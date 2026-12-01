@@ -105,5 +105,10 @@ def copy_to_clipboard(text):
         raise Exception('Text is empty')
 
     cmd = f'echo {text} | clip'
-    print(cmd)
     subprocess.check_call(cmd, shell=True)
+
+
+def create_passthrough_widget(layout):
+    widget = QtWidgets.QWidget()
+    widget.setLayout(layout)
+    return widget

@@ -1,25 +1,8 @@
 import json
-from PySide2 import QtWidgets
+from PySide2 import QtWidgets, QtGui, QtCore
 from maya import cmds
-
-from .plug_widget import (
-    ATTRIBUTE_TO_CATEGORY,
-    DEFAULT_CATEGORY,
-    CATEGORY_INFO,
-    get_plug_widget, PlugWidget
-)
-from .utils import (
-    get_maya_main_window,
-    Nodes,
-    ScriptJob,
-    copy_to_clipboard
-)
-
-
-def create_passthrough_widget(layout):
-    widget = QtWidgets.QWidget()
-    widget.setLayout(layout)
-    return widget
+from . import plug_widgets as pw
+from . import utils
 
 
 class AttributeLayout(QtWidgets.QFormLayout):
@@ -51,7 +34,7 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
 
         return category_item
 
-    def add_plug_widget(self, plug_widget: PlugWidget, category_item:QtWidgets.QTreeWidgetItem):
+    def add_plug_widget(self, plug_widget: pw.PlugWidget, category_item: QtWidgets.QTreeWidgetItem):
         tool_tip = f'{plug_widget.attribute} = {json.dumps(plug_widget.get_info(), indent=4)}'
 
         plug_item = QtWidgets.QTreeWidgetItem()
@@ -80,10 +63,10 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
         attribute_names = list()
         for item in self.selectedItems():
             widget = self.itemWidget(item, 1)
-            if isinstance(widget, PlugWidget):
+            if isinstance(widget, pw.PlugWidget):
                 attribute_names.append(widget.attribute)
 
-        copy_to_clipboard(str(attribute_names))
+        utils.copy_to_clipboard(str(attribute_names))
 
     def filter_attributes_by_pattern(self, text):
         for plug_item in self.plug_items.values():
@@ -126,7 +109,7 @@ class AttributeEditorPlus(QtWidgets.QWidget):
         self.setLayout(main_layout)
 
         self.script_jobs = [
-            ScriptJob(event_name='SelectionChanged', func=self.reload),
+            utils.ScriptJob(event_name='SelectionChanged', func=self.reload),
         ]
 
     def reload_nodes(self, nodes):
@@ -150,16 +133,14 @@ class AttributeEditorPlus(QtWidgets.QWidget):
             x for x in cmds.listAttr(node)
             if cmds.objExists(f'{node}.{x}')
             if '.' not in x
-            # TODO : maybe its better to parent children to their parents instead of ignoring them
-            # if not cmds.attributeQuery(x, node=node, listParent=True)
         ]
 
         category_to_plug_widgets = dict()
         for attribute in attributes:
-            category = ATTRIBUTE_TO_CATEGORY.get(attribute, DEFAULT_CATEGORY)
+            category = pw.ATTRIBUTE_TO_CATEGORY.get(attribute, pw.DEFAULT_CATEGORY)
 
-            plug_widget = get_plug_widget(node, attribute)
-            plug_widget.update_widget_value()
+            plug_widget = pw.get_plug_widget(node, attribute)
+            plug_widget.update_value()
 
             if not category in category_to_plug_widgets:
                 category_to_plug_widgets[category] = list()
@@ -169,14 +150,14 @@ class AttributeEditorPlus(QtWidgets.QWidget):
         category_to_plug_widgets = dict(
             sorted(
                 category_to_plug_widgets.items(),
-                key=lambda kv: CATEGORY_INFO[kv[0]]['position']
+                key=lambda kv: pw.CATEGORY_INFO[kv[0]]['position']
             )
         )
 
         for category, plug_widgets in category_to_plug_widgets.items():
             category_item = self.attribute_tree.add_category_item(
                 name=category,
-                expanded=CATEGORY_INFO[category].get('expanded', False)
+                expanded=pw.CATEGORY_INFO[category].get('expanded', False)
             )
 
             for plug_widget in plug_widgets:
@@ -185,9 +166,8 @@ class AttributeEditorPlus(QtWidgets.QWidget):
                     category_item=category_item
                 )
 
-
     def reload(self):
-        selection = Nodes.ls(sl=True)
+        selection = utils.Nodes.ls(sl=True)
         self.reload_nodes(selection)
 
         node = selection[-1] if selection else None
@@ -211,7 +191,7 @@ class AttributeEditorPlusWindow(QtWidgets.QDialog):
 
     def __init__(self, parent=None):
         if parent is None:
-            parent = get_maya_main_window()
+            parent = utils.get_maya_main_window()
         super().__init__(parent)
 
         self.setWindowTitle('Attribute Editor +')

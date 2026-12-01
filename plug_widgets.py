@@ -24,7 +24,6 @@ def get_plug_widget(node: Node, attribute: str):
 
 
 class PlugWidget(QtWidgets.QWidget):
-    VALUE_WIDGET_TYPE = QtWidgets.QWidget
 
     def __init__(self, node: Node, attribute: str):
         super().__init__()
@@ -37,14 +36,14 @@ class PlugWidget(QtWidgets.QWidget):
         self.destination_connection_button = QtWidgets.QPushButton('out')
         self.destination_connection_button.setMaximumSize(50, 50)
 
-        self.value_widget = self.VALUE_WIDGET_TYPE()
+        self.value_widget = self.create_value_widget()
 
         is_writable = cmds.attributeQuery(self.attribute, node=self.node, writable=True)
         is_storable = cmds.attributeQuery(self.attribute, node=self.node, storable=True)
 
         is_locked = cmds.getAttr(self.plug, lock=True)
         if is_locked or not is_writable or not is_storable:
-            self.value_widget.setEnabled(False)
+            self.set_enabled(False)
 
         if not is_writable:
             self.source_connection_button.setVisible(False)
@@ -65,6 +64,12 @@ class PlugWidget(QtWidgets.QWidget):
         main_layout.addWidget(self.destination_connection_button)
 
         self.setLayout(main_layout)
+
+    def create_value_widget(self):
+        return QtWidgets.QWidget()
+
+    def set_enabled(self, state):
+        self.value_widget.setEnabled(state)
 
     @property
     def plug(self):
@@ -96,8 +101,8 @@ class PlugWidget(QtWidgets.QWidget):
         }
         return info
 
-    def set_widget_value(self, value):
-        raise NotImplementedError
+    def get_scene_value(self):
+        return cmds.getAttr(self.plug)
 
     def set_scene_value(self, value):
         if isinstance(value, (list, tuple)):
@@ -105,106 +110,110 @@ class PlugWidget(QtWidgets.QWidget):
         else:
             cmds.setAttr(self.plug, value)
 
-    def get_widget_value(self):
+    def update_scene_value(self):
+        widget_value = self.get_value()
+        self.set_scene_value(widget_value)
+
+    def get_value(self):
         raise NotImplementedError
 
-    def get_scene_value(self):
-        return cmds.getAttr(self.plug)
+    def set_value(self, value):
+        raise NotImplementedError
 
-    def update_widget_value(self):
+    def update_value(self):
         scene_value = self.get_scene_value()
-        self.set_widget_value(scene_value)
-
-    def update_scene_value(self):
-        widget_value = self.get_widget_value()
-        self.set_scene_value(widget_value)
+        self.set_value(scene_value)
 
 
 class StrWidget(PlugWidget):
-    VALUE_WIDGET_TYPE = QtWidgets.QLineEdit
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.value_widget.textEdited.connect(self.update_scene_value)
+    def create_value_widget(self):
+        widget = QtWidgets.QLineEdit()
+        palette = widget.palette()
+        palette.setColor(
+            QtGui.QPalette.ColorRole.Base,
+            QtGui.QColor(QtCore.Qt.GlobalColor.black)
+        )
+        widget.setPalette(palette)
+        widget.textEdited.connect(self.update_scene_value)
+        return widget
 
-    def get_widget_value(self):
+    def get_value(self):
         return self.value_widget.text()
 
-    def set_widget_value(self, value):
+    def set_value(self, value):
         self.value_widget.setText(value)
 
 
 class IntWidget(PlugWidget):
-    VALUE_WIDGET_TYPE = QtWidgets.QSpinBox
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.value_widget.valueChanged.connect(self.update_scene_value)
+    def create_value_widget(self):
+        widget = widgets.SpinBox()
+        widget.valueChanged.connect(self.update_scene_value)
+        return widget
 
-    def get_widget_value(self):
+    def get_value(self):
         return self.value_widget.value()
 
-    def set_widget_value(self, value):
+    def set_value(self, value):
         self.value_widget.setValue(value)
 
 
 class FloatWidget(PlugWidget):
-    VALUE_WIDGET_TYPE = QtWidgets.QDoubleSpinBox
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.value_widget.valueChanged.connect(self.update_scene_value)
+    def create_value_widget(self):
+        widget = widgets.DoubleSpinBox()
+        widget.valueChanged.connect(self.update_scene_value)
+        return widget
 
-    def get_widget_value(self):
+    def get_value(self):
         return self.value_widget.value()
 
-    def set_widget_value(self, value):
+    def set_value(self, value):
         self.value_widget.setValue(value)
 
 
 class Vector3FloatWidget(PlugWidget):
-    VALUE_WIDGET_TYPE = widgets.Vector3FloatWidget
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.value_widget.valuesChanged.connect(self.update_scene_value)
+    def create_value_widget(self):
+        widget = widgets.VectorWidget(size=3, value_type=float)
+        widget.valuesChanged.connect(self.update_scene_value)
+        return widget
 
-    def get_widget_value(self):
+    def get_value(self):
         return self.value_widget.get_values()
 
-    def set_widget_value(self, value):
+    def set_value(self, value):
         value, = value  # TODO
         self.value_widget.set_values(value)
 
 
 class BoolWidget(PlugWidget):
-    VALUE_WIDGET_TYPE = QtWidgets.QCheckBox
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def create_value_widget(self):
+        widget = QtWidgets.QCheckBox()
 
-        palette = self.value_widget.palette()
+        palette = widget.palette()
         palette.setColor(
             QtGui.QPalette.ColorRole.Base,
             QtGui.QColor(QtCore.Qt.GlobalColor.black)
         )
-        self.value_widget.setPalette(palette)
 
-        self.value_widget.stateChanged.connect(self.update_scene_value)
+        widget.setPalette(palette)
+        widget.stateChanged.connect(self.update_scene_value)
 
-    def get_widget_value(self):
+        return widget
+
+    def get_value(self):
         return self.value_widget.isChecked()
 
-    def set_widget_value(self, value):
+    def set_value(self, value):
         self.value_widget.setChecked(value)
 
 
 class EnumWidget(PlugWidget):
-    VALUE_WIDGET_TYPE = QtWidgets.QComboBox
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
+    def create_value_widget(self):
         plug_split = self.plug.split('.')
         full_path = plug_split[0]
         attribute = '.'.join(plug_split[1:])
@@ -213,76 +222,35 @@ class EnumWidget(PlugWidget):
             enum_names_str = ''
         enum_names = enum_names_str.split(':')
 
-        self.value_widget.addItems(enum_names)
-        self.value_widget.currentIndexChanged.connect(self.update_scene_value)
+        widget = QtWidgets.QComboBox()
+        widget.addItems(enum_names)
+        widget.currentIndexChanged.connect(self.update_scene_value)
 
-    def get_widget_value(self):
+        return widget
+
+    def get_value(self):
         return self.value_widget.currentIndex()
 
-    def set_widget_value(self, value):
+    def set_value(self, value):
         self.value_widget.setCurrentIndex(value)
 
 
-class UnknownWidget(PlugWidget):
-    VALUE_WIDGET_TYPE = QtWidgets.QLabel
+class UnreadableWidget(PlugWidget):
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.value_widget.setText('Unknown')
+    def create_value_widget(self):
+        try:
+            attribute_type = cmds.getAttr(self.plug, type=True)
+        except:
+            attribute_type = None
 
-    def get_widget_value(self):
+        widget = QtWidgets.QLabel()
+        widget.setText(str(attribute_type))
+        return widget
+
+    def get_value(self):
         return None
 
-    def set_widget_value(self, value):
-        ...
-
-    def get_scene_value(self):
-        return None
-
-    def set_scene_value(self, value):
-        ...
-
-
-class MessageWidget(PlugWidget):
-    VALUE_WIDGET_TYPE = QtWidgets.QLabel
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
-        # palette = self.value_widget.palette()
-        # palette.setColor(
-        #     QtGui.QPalette.ColorRole.Base,
-        #     QtGui.QColor(QtCore.Qt.GlobalColor.darkCyan)
-        # )
-        # self.value_widget.setPalette(palette)
-
-        self.value_widget.setText('message')
-
-    def get_widget_value(self):
-        return None
-
-    def set_widget_value(self, value):
-        ...
-
-    def get_scene_value(self):
-        return None
-
-    def set_scene_value(self, value):
-        ...
-
-
-class MeshWidget(PlugWidget):
-    VALUE_WIDGET_TYPE = QtWidgets.QLabel
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
-        self.value_widget.setText('mesh')
-
-    def get_widget_value(self):
-        return None
-
-    def set_widget_value(self, value):
+    def set_value(self, value):
         ...
 
     def get_scene_value(self):
@@ -293,32 +261,45 @@ class MeshWidget(PlugWidget):
 
 
 class RGBWidget(PlugWidget):
-    VALUE_WIDGET_TYPE = widgets.RGBWidget
+    def create_value_widget(self):
+        widget = widgets.RGBWidget()
+        widget.valuesChanged.connect(self.update_scene_value)
+        return widget
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.value_widget.valuesChanged.connect(self.update_scene_value)
-
-    def get_widget_value(self):
+    def get_value(self):
         return self.value_widget.get_values()
 
-    def set_widget_value(self, value):
+    def set_value(self, value):
         value, = value  # TODO
         self.value_widget.set_values(value)
 
 
 class IndexColorWidget(PlugWidget):
-    VALUE_WIDGET_TYPE = widgets.IndexColorWidget
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.value_widget.valueChanged.connect(self.update_scene_value)
+    def create_value_widget(self):
+        widget = widgets.IndexColorWidget()
+        widget.valueChanged.connect(self.update_scene_value)
+        return widget
 
-    def get_widget_value(self):
+    def get_value(self):
         return self.value_widget.get_value()
 
-    def set_widget_value(self, value):
+    def set_value(self, value):
         self.value_widget.set_value(value)
+
+
+class MatrixWidget(PlugWidget):
+
+    def create_value_widget(self):
+        widget = widgets.MatrixWidget()
+        widget.valuesChanged.connect(self.update_scene_value)
+        return widget
+
+    def get_value(self):
+        return self.value_widget.get_values()
+
+    def set_value(self, value):
+        self.value_widget.set_values(value)
 
 
 ATTRIBUTE_TO_CATEGORY = {
@@ -459,7 +440,7 @@ ATTRIBUTE_NAME_TO_WIDGET_CLS = {
 
 }
 
-DEFAULT_WIDGET_CLS = UnknownWidget
+DEFAULT_WIDGET_CLS = UnreadableWidget
 
 ATTRIBUTE_TYPE_TO_WIDGET_CLS = {
     'string': StrWidget,
@@ -473,9 +454,8 @@ ATTRIBUTE_TYPE_TO_WIDGET_CLS = {
     'byte': IntWidget,
     'bool': BoolWidget,
     'enum': EnumWidget,
-    'message': MessageWidget,
     'vector3float': Vector3FloatWidget,
     'float3': Vector3FloatWidget,
     'double3': Vector3FloatWidget,
-    'mesh': MeshWidget,
+    'matrix': MatrixWidget,
 }

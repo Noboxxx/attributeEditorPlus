@@ -1,60 +1,64 @@
 from PySide2 import QtWidgets, QtCore, QtGui
 from maya import cmds
+from . import utils
 
 
-class Vector3FloatWidget(QtWidgets.QWidget):
-    valuesChanged = QtCore.Signal(float, float, float)
+class VectorWidget(QtWidgets.QWidget):
+    valuesChanged = QtCore.Signal(tuple)
 
     def __init__(
             self,
-            minimum=-1_000_000,
-            maximum=1_000_000,
-            step=0.1,
+            minimum: int | float = -1_000_000,
+            maximum: int | float = 1_000_000,
+            step: int | float = 0.1,
+            size: int = 3,
+            value_type: type = float,
+            title: str = ''
     ):
         super().__init__()
 
-        self.x_spinbox = QtWidgets.QDoubleSpinBox()
-        self.x_spinbox.setMinimum(minimum)
-        self.x_spinbox.setMaximum(maximum)
-        self.x_spinbox.setSingleStep(step)
-        self.x_spinbox.valueChanged.connect(self.on_value_changed)
+        if value_type is float:
+            spinbox_cls = DoubleSpinBox
+        elif value_type is int:
+            spinbox_cls = SpinBox
+        else:
+            raise Exception(f'Type {type.__name__} is not valid. Expect int, float')
 
-        self.y_spinbox = QtWidgets.QDoubleSpinBox()
-        self.y_spinbox.setMinimum(minimum)
-        self.y_spinbox.setMaximum(maximum)
-        self.y_spinbox.setSingleStep(step)
-        self.y_spinbox.valueChanged.connect(self.on_value_changed)
+        self.spinboxes = list()
+        for _ in range(size):
+            spinbox = spinbox_cls()
+            spinbox.setMinimum(minimum)
+            spinbox.setMaximum(maximum)
+            spinbox.setSingleStep(step)
+            spinbox.valueChanged.connect(self.on_value_changed)
 
-        self.z_spinbox = QtWidgets.QDoubleSpinBox()
-        self.z_spinbox.setMinimum(minimum)
-        self.z_spinbox.setMaximum(maximum)
-        self.z_spinbox.setSingleStep(step)
-        self.z_spinbox.valueChanged.connect(self.on_value_changed)
+            self.spinboxes.append(spinbox)
 
         main_layout = QtWidgets.QHBoxLayout()
-        main_layout.addWidget(self.x_spinbox)
-        main_layout.addWidget(self.y_spinbox)
-        main_layout.addWidget(self.z_spinbox)
+        if title:
+            main_layout.addWidget(QtWidgets.QLabel(title))
+        for spinbox in self.spinboxes:
+            main_layout.addWidget(spinbox)
 
         self.setLayout(main_layout)
 
     def on_value_changed(self):
-        self.valuesChanged.emit(*self.get_values())
+        self.valuesChanged.emit(self.get_values())
 
-    def get_values(self):
-        x = self.x_spinbox.value()
-        y = self.y_spinbox.value()
-        z = self.z_spinbox.value()
-        return x, y, z
+    def get_values(self) -> list:
+        values = [x.value() for x in self.spinboxes]
+        return values
 
-    def set_values(self, values):
-        self.x_spinbox.setValue(values[0])
-        self.y_spinbox.setValue(values[1])
-        self.z_spinbox.setValue(values[2])
+    def set_values(self, values: list | tuple):
+        if len(values) != len(self.spinboxes):
+            raise Exception(f'Got {len(values)}, expect {len(self.spinboxes)} values')
+
+        for spinbox, value in zip(self.spinboxes, values):
+            spinbox.setValue(value)
 
 
 class RGBWidget(QtWidgets.QWidget):
-    valuesChanged = QtCore.Signal(float, float, float)
+    valuesChanged = QtCore.Signal(tuple)
 
     def __init__(self, step=0.01, preview_size=(32, 32)):
         super().__init__()
@@ -63,10 +67,12 @@ class RGBWidget(QtWidgets.QWidget):
 
         self.color_preview_label = QtWidgets.QLabel()
 
-        self.vector3_float_widget = Vector3FloatWidget(
+        self.vector3_float_widget = VectorWidget(
             minimum=0,
             maximum=1,
             step=step,
+            size=3,
+            value_type=float,
         )
         self.vector3_float_widget.valuesChanged.connect(self.on_values_changed)
 
@@ -87,9 +93,8 @@ class RGBWidget(QtWidgets.QWidget):
         self.color_preview_label.setPixmap(pixmap)
 
     def on_values_changed(self):
-        values = self.get_values()
         self.update_color_preview()
-        self.valuesChanged.emit(*values)
+        self.valuesChanged.emit(self.get_values())
 
     def set_values(self, values):
         self.vector3_float_widget.set_values(values)
@@ -108,7 +113,7 @@ class IndexColorWidget(QtWidgets.QWidget):
 
         self.color_preview_label = QtWidgets.QLabel()
 
-        self.index_color_spin_box = QtWidgets.QSpinBox()
+        self.index_color_spin_box = SpinBox()
         self.index_color_spin_box.setMinimum(0)
         self.index_color_spin_box.setMaximum(31)
         self.index_color_spin_box.valueChanged.connect(self.on_value_changed)
@@ -131,9 +136,8 @@ class IndexColorWidget(QtWidgets.QWidget):
         self.color_preview_label.setPixmap(pixmap)
 
     def on_value_changed(self):
-        print('PING')
         self.update_color_preview()
-        self.valueChanged.emit(self.index_color_spin_box.value())
+        self.valueChanged.emit(self.get_value())
 
     def set_value(self, value):
         self.index_color_spin_box.setValue(value)
@@ -143,6 +147,85 @@ class IndexColorWidget(QtWidgets.QWidget):
 
 
 class MatrixWidget(QtWidgets.QWidget):
+    valuesChanged = QtCore.Signal(tuple)
 
     def __init__(self):
         super().__init__()
+
+        self.t_vector_widget = VectorWidget(title='translate', size=3, value_type=float)
+        self.r_vector_widget = VectorWidget(title='rotate', size=3, value_type=float)
+        self.s_vector_widget = VectorWidget(title='scale', size=3, value_type=float)
+        self.shear_vector_widget = VectorWidget(title='shear', size=3, value_type=float)
+
+        self.x_vector_widget = VectorWidget(size=4, value_type=float)
+        self.y_vector_widget = VectorWidget(size=4, value_type=float)
+        self.z_vector_widget = VectorWidget(size=4, value_type=float)
+        self.p_vector_widget = VectorWidget(size=4, value_type=float)
+
+        transformation_layout = QtWidgets.QVBoxLayout()
+        transformation_layout.addWidget(self.t_vector_widget)
+        transformation_layout.addWidget(self.r_vector_widget)
+        transformation_layout.addWidget(self.s_vector_widget)
+        transformation_layout.addWidget(self.shear_vector_widget)
+
+        matrix_layout = QtWidgets.QVBoxLayout()
+        matrix_layout.addWidget(self.x_vector_widget)
+        matrix_layout.addWidget(self.y_vector_widget)
+        matrix_layout.addWidget(self.z_vector_widget)
+        matrix_layout.addWidget(self.p_vector_widget)
+
+        matrix_layout_widget = utils.create_passthrough_widget(matrix_layout)
+        transformation_layout_widget = utils.create_passthrough_widget(transformation_layout)
+
+        tab_widget = QtWidgets.QTabWidget()
+        tab_widget.addTab(transformation_layout_widget, 'composition')
+        tab_widget.addTab(matrix_layout_widget, 'matrix')
+
+        main_layout = QtWidgets.QVBoxLayout()
+        main_layout.addWidget(tab_widget)
+
+        self.setLayout(main_layout)
+
+    def on_values_changed(self):
+        self.valuesChanged.emit(self.get_values())
+
+    def get_values(self):
+        x_vector = self.x_vector_widget.get_values()
+        y_vector = self.y_vector_widget.get_values()
+        z_vector = self.z_vector_widget.get_values()
+        p_vector = self.p_vector_widget.get_values()
+
+        values = [
+            *x_vector,
+            *y_vector,
+            *z_vector,
+            *p_vector,
+        ]
+        return values
+
+    def set_values(self, values):
+        self.x_vector_widget.set_values(values[:4])
+        self.y_vector_widget.set_values(values[4:8])
+        self.z_vector_widget.set_values(values[8:12])
+        self.p_vector_widget.set_values(values[12:])
+
+
+class SpinBox(QtWidgets.QSpinBox):
+
+    def __init__(self, *args, **kwargs):
+        super().__init__()
+        self.setButtonSymbols(self.ButtonSymbols.NoButtons)
+
+        palette = self.palette()
+        palette.setColor(QtGui.QPalette.ColorRole.Base, QtCore.Qt.GlobalColor.black)
+        self.setPalette(palette)
+
+class DoubleSpinBox(QtWidgets.QDoubleSpinBox):
+
+    def __init__(self, *args, **kwargs):
+        super().__init__()
+        self.setButtonSymbols(self.ButtonSymbols.NoButtons)
+
+        palette = self.palette()
+        palette.setColor(QtGui.QPalette.ColorRole.Base, QtCore.Qt.GlobalColor.black)
+        self.setPalette(palette)
