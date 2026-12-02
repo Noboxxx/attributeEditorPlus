@@ -3,6 +3,7 @@ from PySide2 import QtWidgets, QtGui, QtCore
 from maya import cmds
 from . import plug_widgets as pw
 from . import utils
+from .utils import items_in_value
 
 
 class AttributeLayout(QtWidgets.QFormLayout):
@@ -18,15 +19,15 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
         super().__init__()
         self.setSelectionMode(self.SelectionMode.ExtendedSelection)
         self.setHeaderLabels(('attribute', 'value'))
-
+        self.setIndentation(30)
         self.category_items = dict()
         self.plug_items = dict()
         self.plug_widgets = dict()
 
     def add_category_item(self, name: str, expanded: bool):
         category_item = QtWidgets.QTreeWidgetItem()
+        category_item.setSizeHint(0, QtCore.QSize(0, 50))
         category_item.setText(0, name)
-
         self.addTopLevelItem(category_item)
         self.category_items[name] = category_item
 
@@ -38,6 +39,7 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
         tool_tip = f'{plug_widget.attribute} = {json.dumps(plug_widget.get_info(), indent=4)}'
 
         plug_item = QtWidgets.QTreeWidgetItem()
+        plug_item.setSizeHint(0, QtCore.QSize(0, 50))
         plug_item.setText(0, plug_widget.attribute)
         plug_item.setToolTip(0, tool_tip)
 
@@ -69,9 +71,21 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
         utils.copy_to_clipboard(str(attribute_names))
 
     def filter_attributes_by_pattern(self, text):
+        text_split = [
+            x.strip().lower() for x in text.split(',')
+            if x.strip()
+        ]
+
         for plug_item in self.plug_items.values():
-            text_in_item_text = text.lower() in plug_item.text(0).lower()
-            plug_item.setHidden(not text_in_item_text)
+            is_visible = (
+                    not text_split
+                    or items_in_value(
+                    items=text_split,
+                    value=plug_item.text(0).lower()
+                )
+            )
+
+            plug_item.setHidden(not is_visible)
 
         for category_item in self.category_items.values():
             visible_plug_items = [
@@ -180,7 +194,6 @@ class AttributeEditorPlus(QtWidgets.QWidget):
         super().hideEvent(event)
 
     def showEvent(self, event):
-        print('ping')
         for script_job in self.script_jobs:
             script_job.start()
 
@@ -201,6 +214,8 @@ class AttributeEditorPlusWindow(QtWidgets.QDialog):
 
         main_layout = QtWidgets.QVBoxLayout(self)
         main_layout.addWidget(widget)
+
+        self.resize(1000, 1500)
 
 
 def open_attribute_editor_plus():

@@ -18,7 +18,7 @@ def get_plug_widget(node: Node, attribute: str):
     # attribute type to widget
     if widget_cls is None:
         widget_cls = ATTRIBUTE_TYPE_TO_WIDGET_CLS.get(attribute_type, DEFAULT_WIDGET_CLS)
-    print(widget_cls, node, attribute)
+
     widget = widget_cls(node, attribute)
     return widget
 
@@ -57,11 +57,12 @@ class PlugWidget(QtWidgets.QWidget):
             self.destination_connection_button.setEnabled(False)
 
         main_layout = QtWidgets.QHBoxLayout()
-        # main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setAlignment(QtCore.Qt.AlignLeft)
+        main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(self.value_widget)
-        main_layout.addStretch()
-        main_layout.addWidget(self.source_connection_button)
-        main_layout.addWidget(self.destination_connection_button)
+        # main_layout.addStretch(stretch=1)
+        # main_layout.addWidget(self.source_connection_button)
+        # main_layout.addWidget(self.destination_connection_button)
 
         self.setLayout(main_layout)
 
@@ -86,7 +87,6 @@ class PlugWidget(QtWidgets.QWidget):
         except Exception:
             type_ = None
 
-        print(self.plug)
         info = {
             'longName': self.attribute,
             'type': type_,

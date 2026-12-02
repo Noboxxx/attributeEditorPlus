@@ -112,3 +112,10 @@ def create_passthrough_widget(layout):
     widget = QtWidgets.QWidget()
     widget.setLayout(layout)
     return widget
+
+
+def items_in_value(items, value):
+    for item in items:
+        if item in value:
+            return True
+    return False

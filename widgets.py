@@ -35,6 +35,9 @@ class VectorWidget(QtWidgets.QWidget):
             self.spinboxes.append(spinbox)
 
         main_layout = QtWidgets.QHBoxLayout()
+        main_layout.setAlignment(QtCore.Qt.AlignLeft)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
         if title:
             main_layout.addWidget(QtWidgets.QLabel(title))
         for spinbox in self.spinboxes:
@@ -77,8 +80,10 @@ class RGBWidget(QtWidgets.QWidget):
         self.vector3_float_widget.valuesChanged.connect(self.on_values_changed)
 
         main_layout = QtWidgets.QHBoxLayout()
-        main_layout.addWidget(self.color_preview_label)
-        main_layout.addWidget(self.vector3_float_widget)
+        main_layout.setAlignment(QtCore.Qt.AlignLeft)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.addWidget(self.color_preview_label, stretch=0)
+        main_layout.addWidget(self.vector3_float_widget, stretch=1)
 
         self.setLayout(main_layout)
 
@@ -119,8 +124,10 @@ class IndexColorWidget(QtWidgets.QWidget):
         self.index_color_spin_box.valueChanged.connect(self.on_value_changed)
 
         main_layout = QtWidgets.QHBoxLayout()
-        main_layout.addWidget(self.color_preview_label)
-        main_layout.addWidget(self.index_color_spin_box)
+        main_layout.setAlignment(QtCore.Qt.AlignLeft)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.addWidget(self.color_preview_label, stretch=0)
+        main_layout.addWidget(self.index_color_spin_box, stretch=1)
 
         self.setLayout(main_layout)
 
@@ -163,12 +170,18 @@ class MatrixWidget(QtWidgets.QWidget):
         self.p_vector_widget = VectorWidget(size=4, value_type=float)
 
         transformation_layout = QtWidgets.QVBoxLayout()
+        transformation_layout.setAlignment(QtCore.Qt.AlignLeft)
+        transformation_layout.setSpacing(0)
+        # transformation_layout.setContentsMargins(0, 0, 0, 0)
         transformation_layout.addWidget(self.t_vector_widget)
         transformation_layout.addWidget(self.r_vector_widget)
         transformation_layout.addWidget(self.s_vector_widget)
         transformation_layout.addWidget(self.shear_vector_widget)
 
         matrix_layout = QtWidgets.QVBoxLayout()
+        matrix_layout.setAlignment(QtCore.Qt.AlignLeft)
+        matrix_layout.setSpacing(0)
+        # matrix_layout.setContentsMargins(0, 0, 0, 0)
         matrix_layout.addWidget(self.x_vector_widget)
         matrix_layout.addWidget(self.y_vector_widget)
         matrix_layout.addWidget(self.z_vector_widget)
@@ -182,6 +195,8 @@ class MatrixWidget(QtWidgets.QWidget):
         tab_widget.addTab(matrix_layout_widget, 'matrix')
 
         main_layout = QtWidgets.QVBoxLayout()
+        main_layout.setAlignment(QtCore.Qt.AlignLeft)
+        main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(tab_widget)
 
         self.setLayout(main_layout)
@@ -219,6 +234,7 @@ class SpinBox(QtWidgets.QSpinBox):
         palette = self.palette()
         palette.setColor(QtGui.QPalette.ColorRole.Base, QtCore.Qt.GlobalColor.black)
         self.setPalette(palette)
+
 
 class DoubleSpinBox(QtWidgets.QDoubleSpinBox):
 
