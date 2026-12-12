@@ -6,12 +6,12 @@ from . import utils
 from .utils import items_in_value
 
 
-class AttributeLayout(QtWidgets.QFormLayout):
-
-    def clear(self):
-        for index in reversed(range(self.count())):
-            widget = self.itemAt(index).widget()
-            widget.deleteLater()
+# class AttributeLayout(QtWidgets.QFormLayout):
+#
+#     def clear(self):
+#         for index in reversed(range(self.count())):
+#             widget = self.itemAt(index).widget()
+#             widget.deleteLater()
 
 
 class AttributeTreeWidget(QtWidgets.QTreeWidget):
@@ -23,6 +23,11 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
         self.category_items = dict()
         self.plug_items = dict()
         self.plug_widgets = dict()
+
+    def clear(self):
+        super().clear()
+        self.plug_items.clear()
+        self.plug_widgets.clear()
 
     def add_category_item(self, name: str, expanded: bool):
         category_item = QtWidgets.QTreeWidgetItem()
@@ -40,7 +45,7 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
 
         plug_item = QtWidgets.QTreeWidgetItem()
         plug_item.setSizeHint(0, QtCore.QSize(0, 50))
-        plug_item.setText(0, plug_widget.attribute)
+        plug_item.setText(0, plug_widget.attribute_nice_name)
         plug_item.setToolTip(0, tool_tip)
 
         category_item.addChild(plug_item)
@@ -52,14 +57,29 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
 
     def contextMenuEvent(self, event):
         copy_selected_attribute_names_action = QtWidgets.QAction(
-            'Copy attribute names to clipboard',
+            'Copy attribute names',
             self
         )
         copy_selected_attribute_names_action.triggered.connect(self.copy_selected_attribute_names)
 
+        set_selected_attributes_to_default_action = QtWidgets.QAction(
+            'Set to Default',
+            self
+        )
+        set_selected_attributes_to_default_action.triggered.connect(self.set_selected_attributes_to_default)
+
         menu = QtWidgets.QMenu(self)
+        menu.addAction(set_selected_attributes_to_default_action)
         menu.addAction(copy_selected_attribute_names_action)
         menu.exec_(event.globalPos())
+
+    def set_selected_attributes_to_default(self):
+        for item in self.selectedItems():
+            widget = self.itemWidget(item, 1)
+            if isinstance(widget, pw.PlugWidget):
+                if widget.default_value is not None:
+                    print(widget.plug, widget.attribute_type, widget.default_value)
+                    widget.set_value(widget.default_value)
 
     def copy_selected_attribute_names(self):
         attribute_names = list()
@@ -76,13 +96,26 @@ class AttributeTreeWidget(QtWidgets.QTreeWidget):
             if x.strip()
         ]
 
-        for plug_item in self.plug_items.values():
+        name_filters = list()
+        type_filters = list()
+        for text in text_split:
+            if text.startswith('#'):
+                type_filters.append(text[1:])
+            else:
+                name_filters.append(text)
+
+        for plug, plug_item in self.plug_items.items():
+            plug_widget = self.plug_widgets[plug]
+            attribute_name = plug_widget.attribute.lower()
+            attribute_type = plug_widget.attribute_type.lower()
+
+            in_name_filters = items_in_value(name_filters, attribute_name)
+            in_type_filters = items_in_value(type_filters, attribute_type)
+
             is_visible = (
-                    not text_split
-                    or items_in_value(
-                    items=text_split,
-                    value=plug_item.text(0).lower()
-                )
+                    (in_name_filters or not name_filters)
+                    and
+                    (in_type_filters or not type_filters)
             )
 
             plug_item.setHidden(not is_visible)
@@ -108,7 +141,7 @@ class AttributeEditorPlus(QtWidgets.QWidget):
         self.attribute_tree = AttributeTreeWidget()
 
         self.attribute_filter_line = QtWidgets.QLineEdit()
-        self.attribute_filter_line.setPlaceholderText('filter')
+        self.attribute_filter_line.setPlaceholderText('attribute filter (types, names): #matrix, world')
         self.attribute_filter_line.textChanged.connect(self.attribute_tree.filter_attributes_by_pattern)
 
         scroll_area = QtWidgets.QScrollArea()

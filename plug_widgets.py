@@ -1,10 +1,9 @@
 from PySide2 import QtWidgets, QtGui, QtCore
-from . import widgets
-from .utils import Node
+from . import widgets, utils
 from maya import cmds
 
 
-def get_plug_widget(node: Node, attribute: str):
+def get_plug_widget(node: utils.Node, attribute: str):
     plug = f'{node}.{attribute}'
     try:
         attribute_type = cmds.getAttr(plug, type=True)
@@ -25,7 +24,7 @@ def get_plug_widget(node: Node, attribute: str):
 
 class PlugWidget(QtWidgets.QWidget):
 
-    def __init__(self, node: Node, attribute: str):
+    def __init__(self, node: utils.Node, attribute: str):
         super().__init__()
         self.node = node
         self.attribute = attribute
@@ -59,8 +58,8 @@ class PlugWidget(QtWidgets.QWidget):
         main_layout = QtWidgets.QHBoxLayout()
         main_layout.setAlignment(QtCore.Qt.AlignLeft)
         main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.addWidget(self.value_widget)
-        # main_layout.addStretch(stretch=1)
+        main_layout.addWidget(self.value_widget, stretch=0)
+        main_layout.addStretch(stretch=1)
         # main_layout.addWidget(self.source_connection_button)
         # main_layout.addWidget(self.destination_connection_button)
 
@@ -73,42 +72,66 @@ class PlugWidget(QtWidgets.QWidget):
         self.value_widget.setEnabled(state)
 
     @property
+    def default_values(self):
+        try:
+            default_values = cmds.attributeQuery(self.attribute, node=self.node, listDefault=True)
+        except Exception:
+            default_values = None
+
+        return default_values
+
+    @property
+    def attribute_type(self):
+        try:
+            attribute_type = cmds.getAttr(self.plug, type=True)
+        except Exception:
+            attribute_type = None
+
+        if attribute_type is None:
+            attribute_type = ''
+
+        return attribute_type
+
+    @property
     def plug(self):
         return f'{self.node}.{self.attribute}'
 
-    def get_info(self):
+    @property
+    def attribute_nice_name(self):
+        return cmds.attributeQuery(self.attribute, node=self.node, niceName=True)
+
+    @property
+    def value(self):
         try:
             value = cmds.getAttr(self.plug)
         except Exception:
             value = None
 
-        try:
-            type_ = cmds.getAttr(self.plug, type=True)
-        except Exception:
-            type_ = None
+        return value
 
+    def get_info(self):
         info = {
             'longName': self.attribute,
-            'type': type_,
-            'attributeType': cmds.addAttr(self.plug, q=True, attributeType=True),
-            'dataType': cmds.addAttr(self.plug, q=True, dataType=True),
-            'value': value,
+            'type': self.attribute_type,
+            # 'attributeType': cmds.addAttr(self.plug, q=True, attributeType=True),
+            # 'dataType': cmds.addAttr(self.plug, q=True, dataType=True),
+            'value': self.value,
             'writable': cmds.attributeQuery(self.attribute, node=self.node, writable=True),
             'storable': cmds.attributeQuery(self.attribute, node=self.node, storable=True),
             'readable': cmds.attributeQuery(self.attribute, node=self.node, readable=True),
-            # 'defaultValue': cmds.attributeQuery(self.attribute, node=self.node, listDefault=True),
+            'defaultValue': self.default_value,
             # 'defaultValue2': cmds.addAttr(self.plug, q=True, defaultValue=True),
         }
         return info
 
     def get_scene_value(self):
-        return cmds.getAttr(self.plug)
-
-    def set_scene_value(self, value):
+        value = self.value
         if isinstance(value, (list, tuple)):
-            cmds.setAttr(self.plug, *value)
-        else:
-            cmds.setAttr(self.plug, value)
+            return value[0]
+        return value
+
+    def set_scene_value(self, *values):
+        cmds.setAttr(self.plug, *values)
 
     def update_scene_value(self):
         widget_value = self.get_value()
@@ -129,10 +152,11 @@ class StrWidget(PlugWidget):
 
     def create_value_widget(self):
         widget = QtWidgets.QLineEdit()
+        widget.setMinimumWidth(widgets.WIDGET_MINIMUM_WIDTH * 2)
         palette = widget.palette()
         palette.setColor(
             QtGui.QPalette.ColorRole.Base,
-            QtGui.QColor(QtCore.Qt.GlobalColor.black)
+            QtGui.QColor(widgets.BACKGROUND_WIDGET_COLOR)
         )
         widget.setPalette(palette)
         widget.textEdited.connect(self.update_scene_value)
@@ -184,7 +208,7 @@ class Vector3FloatWidget(PlugWidget):
         return self.value_widget.get_values()
 
     def set_value(self, value):
-        value, = value  # TODO
+        print(self.plug, value)
         self.value_widget.set_values(value)
 
 
@@ -196,7 +220,7 @@ class BoolWidget(PlugWidget):
         palette = widget.palette()
         palette.setColor(
             QtGui.QPalette.ColorRole.Base,
-            QtGui.QColor(QtCore.Qt.GlobalColor.black)
+            QtGui.QColor(widgets.BACKGROUND_WIDGET_COLOR)
         )
 
         widget.setPalette(palette)
@@ -223,6 +247,7 @@ class EnumWidget(PlugWidget):
         enum_names = enum_names_str.split(':')
 
         widget = QtWidgets.QComboBox()
+        widget.setMinimumWidth(widgets.WIDGET_MINIMUM_WIDTH)
         widget.addItems(enum_names)
         widget.currentIndexChanged.connect(self.update_scene_value)
 
@@ -238,13 +263,8 @@ class EnumWidget(PlugWidget):
 class UnreadableWidget(PlugWidget):
 
     def create_value_widget(self):
-        try:
-            attribute_type = cmds.getAttr(self.plug, type=True)
-        except:
-            attribute_type = None
-
         widget = QtWidgets.QLabel()
-        widget.setText(str(attribute_type))
+        widget.setText(str(self.attribute_type))
         return widget
 
     def get_value(self):
@@ -270,7 +290,6 @@ class RGBWidget(PlugWidget):
         return self.value_widget.get_values()
 
     def set_value(self, value):
-        value, = value  # TODO
         self.value_widget.set_values(value)
 
 

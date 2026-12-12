@@ -2,6 +2,8 @@ from PySide2 import QtWidgets, QtCore, QtGui
 from maya import cmds
 from . import utils
 
+BACKGROUND_WIDGET_COLOR = QtGui.QColor(25, 25, 25)
+WIDGET_MINIMUM_WIDTH = 150
 
 class VectorWidget(QtWidgets.QWidget):
     valuesChanged = QtCore.Signal(tuple)
@@ -39,9 +41,11 @@ class VectorWidget(QtWidgets.QWidget):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
         if title:
-            main_layout.addWidget(QtWidgets.QLabel(title))
+            label = QtWidgets.QLabel(title)
+            label.setMinimumWidth(WIDGET_MINIMUM_WIDTH)
+            main_layout.addWidget(label, stretch=0)
         for spinbox in self.spinboxes:
-            main_layout.addWidget(spinbox)
+            main_layout.addWidget(spinbox, stretch=0)
 
         self.setLayout(main_layout)
 
@@ -83,7 +87,7 @@ class RGBWidget(QtWidgets.QWidget):
         main_layout.setAlignment(QtCore.Qt.AlignLeft)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(self.color_preview_label, stretch=0)
-        main_layout.addWidget(self.vector3_float_widget, stretch=1)
+        main_layout.addWidget(self.vector3_float_widget, stretch=0)
 
         self.setLayout(main_layout)
 
@@ -127,7 +131,7 @@ class IndexColorWidget(QtWidgets.QWidget):
         main_layout.setAlignment(QtCore.Qt.AlignLeft)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(self.color_preview_label, stretch=0)
-        main_layout.addWidget(self.index_color_spin_box, stretch=1)
+        main_layout.addWidget(self.index_color_spin_box, stretch=0)
 
         self.setLayout(main_layout)
 
@@ -173,19 +177,19 @@ class MatrixWidget(QtWidgets.QWidget):
         transformation_layout.setAlignment(QtCore.Qt.AlignLeft)
         transformation_layout.setSpacing(0)
         # transformation_layout.setContentsMargins(0, 0, 0, 0)
-        transformation_layout.addWidget(self.t_vector_widget)
-        transformation_layout.addWidget(self.r_vector_widget)
-        transformation_layout.addWidget(self.s_vector_widget)
-        transformation_layout.addWidget(self.shear_vector_widget)
+        transformation_layout.addWidget(self.t_vector_widget, stretch=0)
+        transformation_layout.addWidget(self.r_vector_widget, stretch=0)
+        transformation_layout.addWidget(self.s_vector_widget, stretch=0)
+        transformation_layout.addWidget(self.shear_vector_widget, stretch=0)
 
         matrix_layout = QtWidgets.QVBoxLayout()
         matrix_layout.setAlignment(QtCore.Qt.AlignLeft)
         matrix_layout.setSpacing(0)
         # matrix_layout.setContentsMargins(0, 0, 0, 0)
-        matrix_layout.addWidget(self.x_vector_widget)
-        matrix_layout.addWidget(self.y_vector_widget)
-        matrix_layout.addWidget(self.z_vector_widget)
-        matrix_layout.addWidget(self.p_vector_widget)
+        matrix_layout.addWidget(self.x_vector_widget, stretch=0)
+        matrix_layout.addWidget(self.y_vector_widget, stretch=0)
+        matrix_layout.addWidget(self.z_vector_widget, stretch=0)
+        matrix_layout.addWidget(self.p_vector_widget, stretch=0)
 
         matrix_layout_widget = utils.create_passthrough_widget(matrix_layout)
         transformation_layout_widget = utils.create_passthrough_widget(transformation_layout)
@@ -197,7 +201,7 @@ class MatrixWidget(QtWidgets.QWidget):
         main_layout = QtWidgets.QVBoxLayout()
         main_layout.setAlignment(QtCore.Qt.AlignLeft)
         main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.addWidget(tab_widget)
+        main_layout.addWidget(tab_widget, stretch=0)
 
         self.setLayout(main_layout)
 
@@ -230,9 +234,10 @@ class SpinBox(QtWidgets.QSpinBox):
     def __init__(self, *args, **kwargs):
         super().__init__()
         self.setButtonSymbols(self.ButtonSymbols.NoButtons)
+        self.setMinimumWidth(WIDGET_MINIMUM_WIDTH)
 
         palette = self.palette()
-        palette.setColor(QtGui.QPalette.ColorRole.Base, QtCore.Qt.GlobalColor.black)
+        palette.setColor(QtGui.QPalette.ColorRole.Base, BACKGROUND_WIDGET_COLOR)
         self.setPalette(palette)
 
 
@@ -241,7 +246,8 @@ class DoubleSpinBox(QtWidgets.QDoubleSpinBox):
     def __init__(self, *args, **kwargs):
         super().__init__()
         self.setButtonSymbols(self.ButtonSymbols.NoButtons)
+        self.setMinimumWidth(WIDGET_MINIMUM_WIDTH)
 
         palette = self.palette()
-        palette.setColor(QtGui.QPalette.ColorRole.Base, QtCore.Qt.GlobalColor.black)
+        palette.setColor(QtGui.QPalette.ColorRole.Base, BACKGROUND_WIDGET_COLOR)
         self.setPalette(palette)
