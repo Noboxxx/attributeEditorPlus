@@ -3,7 +3,7 @@ from maya import cmds
 from . import utils
 
 BACKGROUND_WIDGET_COLOR = QtGui.QColor(25, 25, 25)
-WIDGET_MINIMUM_WIDTH = 150
+WIDGET_MINIMUM_WIDTH = 100
 
 class VectorWidget(QtWidgets.QWidget):
     valuesChanged = QtCore.Signal(tuple)
@@ -169,9 +169,13 @@ class MatrixWidget(QtWidgets.QWidget):
         self.shear_vector_widget = VectorWidget(title='shear', size=3, value_type=float)
 
         self.x_vector_widget = VectorWidget(size=4, value_type=float)
+        self.x_vector_widget.valuesChanged.connect(self.on_matrix_values_changed)
         self.y_vector_widget = VectorWidget(size=4, value_type=float)
+        self.y_vector_widget.valuesChanged.connect(self.on_matrix_values_changed)
         self.z_vector_widget = VectorWidget(size=4, value_type=float)
+        self.z_vector_widget.valuesChanged.connect(self.on_matrix_values_changed)
         self.p_vector_widget = VectorWidget(size=4, value_type=float)
+        self.p_vector_widget.valuesChanged.connect(self.on_matrix_values_changed)
 
         transformation_layout = QtWidgets.QVBoxLayout()
         transformation_layout.setAlignment(QtCore.Qt.AlignLeft)
@@ -205,7 +209,10 @@ class MatrixWidget(QtWidgets.QWidget):
 
         self.setLayout(main_layout)
 
-    def on_values_changed(self):
+    def on_composition_values_changed(self):
+        ...
+
+    def on_matrix_values_changed(self):
         self.valuesChanged.emit(self.get_values())
 
     def get_values(self):

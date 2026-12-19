@@ -1,10 +1,10 @@
 from PySide2 import QtWidgets, QtGui, QtCore
 from . import widgets, utils
+from .xnode import XNode, XPlug
 from maya import cmds
 
 
-def get_plug_widget(node: utils.Node, attribute: str):
-    plug = f'{node}.{attribute}'
+def get_plug_widget(plug: str):
     try:
         attribute_type = cmds.getAttr(plug, type=True)
     except Exception as e:
@@ -12,58 +12,81 @@ def get_plug_widget(node: utils.Node, attribute: str):
         attribute_type = None
 
     # attr name to widget
+    attribute = XPlug.get_attribute(plug)
     widget_cls = ATTRIBUTE_NAME_TO_WIDGET_CLS.get(attribute, None)
 
     # attribute type to widget
     if widget_cls is None:
         widget_cls = ATTRIBUTE_TYPE_TO_WIDGET_CLS.get(attribute_type, DEFAULT_WIDGET_CLS)
 
-    widget = widget_cls(node, attribute)
+    widget = widget_cls(plug)
     return widget
 
 
 class PlugWidget(QtWidgets.QWidget):
 
-    def __init__(self, node: utils.Node, attribute: str):
+    def __init__(self, plug: str):
         super().__init__()
-        self.node = node
-        self.attribute = attribute
-
-        self.source_connection_button = QtWidgets.QPushButton('in')
-        self.source_connection_button.setMaximumSize(50, 50)
-
-        self.destination_connection_button = QtWidgets.QPushButton('out')
-        self.destination_connection_button.setMaximumSize(50, 50)
+        self.plug = plug
 
         self.value_widget = self.create_value_widget()
 
-        is_writable = cmds.attributeQuery(self.attribute, node=self.node, writable=True)
-        is_storable = cmds.attributeQuery(self.attribute, node=self.node, storable=True)
+        node, attribute = XPlug.split(self.plug)
+        is_storable = cmds.attributeQuery(attribute, node=node, storable=True)
+        is_writable = cmds.attributeQuery(attribute, node=node, writable=True)
 
         is_locked = cmds.getAttr(self.plug, lock=True)
         if is_locked or not is_writable or not is_storable:
-            self.set_enabled(False)
-
-        if not is_writable:
-            self.source_connection_button.setVisible(False)
+            self.set_locked()
 
         source_connections = cmds.listConnections(self.plug, source=True, destination=False)
-        if not source_connections:
-            self.source_connection_button.setEnabled(False)
+        if source_connections:
+            source_connection, = source_connections
 
-        destination_connections = cmds.listConnections(self.plug, source=False, destination=True)
-        if not destination_connections:
-            self.destination_connection_button.setEnabled(False)
+            if cmds.objectType(source_connection, isAType='animCurve'):
+                self.set_keyed()
+            else:
+                self.set_connected()
+
+        # destination_connections = cmds.listConnections(self.plug, source=False, destination=True)
 
         main_layout = QtWidgets.QHBoxLayout()
         main_layout.setAlignment(QtCore.Qt.AlignLeft)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(self.value_widget, stretch=0)
         main_layout.addStretch(stretch=1)
-        # main_layout.addWidget(self.source_connection_button)
-        # main_layout.addWidget(self.destination_connection_button)
 
         self.setLayout(main_layout)
+
+    def set_keyed(self):
+        palette = self.value_widget.palette()
+        palette.setColor(
+            QtGui.QPalette.ColorRole.Base,
+            QtGui.QColor(100, 50, 50)
+        )
+        self.value_widget.setPalette(palette)
+
+    def set_connected(self):
+        palette = self.value_widget.palette()
+        palette.setColor(
+            QtGui.QPalette.ColorRole.Base,
+            QtGui.QColor(100, 100, 50)
+        )
+        self.value_widget.setPalette(palette)
+
+        self.setEnabled(False)
+
+    def set_locked(self):
+        self.set_enabled(False)
+
+    def set_constrained(self):
+        ...
+
+    def set_pair_blended(self):
+        ...
+
+    def set_expressioned(self):
+        ...
 
     def create_value_widget(self):
         return QtWidgets.QWidget()
@@ -71,67 +94,13 @@ class PlugWidget(QtWidgets.QWidget):
     def set_enabled(self, state):
         self.value_widget.setEnabled(state)
 
-    @property
-    def default_values(self):
-        try:
-            default_values = cmds.attributeQuery(self.attribute, node=self.node, listDefault=True)
-        except Exception:
-            default_values = None
-
-        return default_values
-
-    @property
-    def attribute_type(self):
-        try:
-            attribute_type = cmds.getAttr(self.plug, type=True)
-        except Exception:
-            attribute_type = None
-
-        if attribute_type is None:
-            attribute_type = ''
-
-        return attribute_type
-
-    @property
-    def plug(self):
-        return f'{self.node}.{self.attribute}'
-
-    @property
-    def attribute_nice_name(self):
-        return cmds.attributeQuery(self.attribute, node=self.node, niceName=True)
-
-    @property
-    def value(self):
-        try:
-            value = cmds.getAttr(self.plug)
-        except Exception:
-            value = None
-
-        return value
-
-    def get_info(self):
-        info = {
-            'longName': self.attribute,
-            'type': self.attribute_type,
-            # 'attributeType': cmds.addAttr(self.plug, q=True, attributeType=True),
-            # 'dataType': cmds.addAttr(self.plug, q=True, dataType=True),
-            'value': self.value,
-            'writable': cmds.attributeQuery(self.attribute, node=self.node, writable=True),
-            'storable': cmds.attributeQuery(self.attribute, node=self.node, storable=True),
-            'readable': cmds.attributeQuery(self.attribute, node=self.node, readable=True),
-            'defaultValue': self.default_value,
-            # 'defaultValue2': cmds.addAttr(self.plug, q=True, defaultValue=True),
-        }
-        return info
-
     def get_scene_value(self):
-        value = self.value
-        if isinstance(value, (list, tuple)):
-            return value[0]
+        value = XPlug.get_value(self.plug)
+        # print(self.plug, value, xnode.get_plug_type(self.plug))
         return value
 
-    def set_scene_value(self, *values):
-        cmds.setAttr(self.plug, *values)
+    def set_scene_value(self, value):
+        XPlug.set_value(self.plug, value)
 
     def update_scene_value(self):
         widget_value = self.get_value()
@@ -208,7 +177,6 @@ class Vector3FloatWidget(PlugWidget):
         return self.value_widget.get_values()
 
     def set_value(self, value):
-        print(self.plug, value)
         self.value_widget.set_values(value)
 
 
@@ -264,7 +232,7 @@ class UnreadableWidget(PlugWidget):
 
     def create_value_widget(self):
         widget = QtWidgets.QLabel()
-        widget.setText(str(self.attribute_type))
+        widget.setText(XPlug.get_type(self.plug))
         return widget
 
     def get_value(self):
@@ -417,6 +385,10 @@ DEFAULT_CATEGORY = 'unknown'
 CATEGORY_INFO = {
     'transform': {
         'position': 0,
+        'expanded': True,
+    },
+    'userDefined': {
+        'position': 1,
         'expanded': True,
     },
     'transformLimit': {

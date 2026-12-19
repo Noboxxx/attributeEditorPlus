@@ -12,63 +12,6 @@ def get_maya_main_window():
     return widget
 
 
-class Nodes(list):
-
-    def get_names(self):
-        return [x.name for x in self]
-
-    def get_full_names(self):
-        return [x.full_name for x in self]
-
-    @classmethod
-    def ls(cls, *args, **kwargs):
-        full_paths = cmds.ls(*args, long=True, **kwargs)
-        nodes = cls.get_nodes(full_paths)
-        return nodes
-
-    @classmethod
-    def listRelatives(cls, *args, **kwargs):
-        full_paths = cmds.listRelatives(*args, fullPath=True, **kwargs)
-        nodes = cls.get_nodes(full_paths)
-        return nodes
-
-    @classmethod
-    def get_nodes(cls, full_paths):
-        nodes = cls()
-        for full_path in full_paths:
-            node = Node(full_path)
-            nodes.append(node)
-        return nodes
-
-
-class Node(str):
-    """
-    ↓ path -- ↓
-    ↓ full_path ------------------------------------ ↓
-    |path|path|root_namespace:namespace:namespace:name
-               ↑ full_name ------------------------- ↑
-               ↑ namespaces -------------------- ↑
-    """
-
-    @property
-    def path(self):
-        full_path_split = self.split('|')
-        full_path_split.pop()
-
-        if full_path_split:
-            return '|'.join(full_path_split)
-
-        return ''
-
-    @property
-    def name(self):
-        return self.full_name.split(':')[-1]
-
-    @property
-    def full_name(self):
-        return self.split('|')[-1]
-
-
 class ScriptJob:
 
     def __init__(self, event_name: str, func):
