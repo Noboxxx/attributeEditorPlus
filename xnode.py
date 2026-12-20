@@ -1,6 +1,58 @@
 from typing import Any
 from maya import cmds
 
+XDATA_TYPE_TO_LABEL = {
+    'string': 'string',
+    'stringArray': 'array of strings',
+    'matrix': '4x4 double matrix',
+    'reflectanceRGB': 'reflectance',
+    'spectrumRGB': 'spectrum',
+    'float2': '2 floats',
+    'float3': '3 floats',
+    'double2': '2 doubles',
+    'double3': '3 doubles',
+    'long2': '2 32-bit integers',
+    'long3': '3 32-bit integers',
+    'short2': '2 16-bit integers',
+    'short3': '3 16-bit integers',
+    'doubleArray': 'array of doubles',
+    'floatArray': 'array of floats',
+    'Int32Array': 'array of 32-bit ints',
+    'vectorArray': 'array of vectors',
+    'nurbsCurve': 'nurbs curve',
+    'nurbsSurface': 'nurbs surface',
+    'mesh': 'polygonal mesh',
+    'lattice': 'lattice',
+    'pointArray': 'array of double 4D points'
+}
+
+XATTRIBUTE_TYPE_TO_LABEL = {
+    'bool': 'boolean',
+    'long': '32 bit integer',
+    'short': '16 bit integer',
+    'byte': '8 bit integer',
+    'char': 'char',
+    'enum': 'enum',
+    'float': 'float',
+    'double': 'double',
+    'doubleAngle': 'angle value',
+    'doubleLinear': 'linear value',
+    'compound': 'compound',
+    'message': 'message (no data)',
+    'time': 'time',
+    'fltMatrix': '4x4 float matrix',
+    'reflectance': 'reflectance (compound)',
+    'spectrum': 'spectrum (compound)',
+    'float2': '2 floats (compound)',
+    'float3': '3 floats (compound)',
+    'double2': '2 doubles (compound)',
+    'double3': '3 doubles (compound)',
+    'long2': '2 32-bit integers (compound)',
+    'long3': '3 32-bit integers (compound)',
+    'short2': '2 16-bit integers (compound)',
+    'short3': '3 16-bit integers (compound)'
+}
+
 
 class XNode:
     """
@@ -133,7 +185,10 @@ class XPlug:
 
     @staticmethod
     def get_type(plug: str) -> str:
-        plug_type = cmds.getAttr(plug, type=True)
+        try:
+            plug_type = cmds.getAttr(plug, type=True)
+        except RuntimeError:
+            plug_type = None
 
         if plug_type is None:
             plug_type = ''
@@ -141,17 +196,16 @@ class XPlug:
         return plug_type
 
     @staticmethod
-    def is_locked(plug)->bool:
+    def is_locked(plug) -> bool:
         return cmds.getAttr(plug, lock=True)
 
     @staticmethod
-    def is_keyable(plug:str)->bool:
+    def is_keyable(plug: str) -> bool:
         is_keyable = cmds.getAttr(plug, keyable=True)
-        print('is_keyable', plug, is_keyable)
         return is_keyable
 
     @staticmethod
-    def is_user_defined(plug:str)->bool:
+    def is_user_defined(plug: str) -> bool:
         # FIXME: not efficient but I dont know how to do otherwise
         user_defined_attributes = cmds.listAttr(XPlug.get_node(plug), userDefined=True) or list()
         return XPlug.get_attribute(plug) in user_defined_attributes

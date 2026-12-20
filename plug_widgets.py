@@ -1,6 +1,6 @@
 from PySide2 import QtWidgets, QtGui, QtCore
-from . import widgets, utils
-from .xnode import XNode, XPlug
+from . import widgets
+from .xnode import XPlug
 from maya import cmds
 
 
@@ -30,6 +30,7 @@ class PlugWidget(QtWidgets.QWidget):
         self.plug = plug
 
         self.value_widget = self.create_value_widget()
+        self.state_widget = widgets.PlugStateWidget()
 
         node, attribute = XPlug.split(self.plug)
         is_storable = cmds.attributeQuery(attribute, node=node, storable=True)
@@ -45,6 +46,12 @@ class PlugWidget(QtWidgets.QWidget):
 
             if cmds.objectType(source_connection, isAType='animCurve'):
                 self.set_keyed()
+            elif cmds.objectType(source_connection, isAType='constraint'):
+                self.set_constrained()
+            elif cmds.objectType(source_connection, isAType='expression'):
+                self.set_expressioned()
+            elif cmds.objectType(source_connection, isAType='pairBlend'):
+                self.set_pair_blended()
             else:
                 self.set_connected()
 
@@ -53,50 +60,38 @@ class PlugWidget(QtWidgets.QWidget):
         main_layout = QtWidgets.QHBoxLayout()
         main_layout.setAlignment(QtCore.Qt.AlignLeft)
         main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.addWidget(self.state_widget, stretch=0)
         main_layout.addWidget(self.value_widget, stretch=0)
         main_layout.addStretch(stretch=1)
 
         self.setLayout(main_layout)
 
     def set_keyed(self):
-        palette = self.value_widget.palette()
-        palette.setColor(
-            QtGui.QPalette.ColorRole.Base,
-            QtGui.QColor(100, 50, 50)
-        )
-        self.value_widget.setPalette(palette)
+        self.state_widget.set_state(self.state_widget.STATE.KEYED)
 
     def set_connected(self):
-        palette = self.value_widget.palette()
-        palette.setColor(
-            QtGui.QPalette.ColorRole.Base,
-            QtGui.QColor(100, 100, 50)
-        )
-        self.value_widget.setPalette(palette)
-
-        self.setEnabled(False)
+        self.state_widget.set_state(self.state_widget.STATE.CONNECTED)
+        self.value_widget.setEnabled(False)
 
     def set_locked(self):
-        self.set_enabled(False)
+        self.state_widget.set_state(self.state_widget.STATE.LOCKED)
+        self.value_widget.setEnabled(False)
 
     def set_constrained(self):
-        ...
+        self.state_widget.set_state(self.state_widget.STATE.CONSTRAINED)
 
     def set_pair_blended(self):
-        ...
+        self.state_widget.set_state(self.state_widget.STATE.PAIR_BLENDED)
 
     def set_expressioned(self):
-        ...
+        self.state_widget.set_state(self.state_widget.STATE.EXPRESSIONED)
+        self.value_widget.setEnabled(False)
 
     def create_value_widget(self):
         return QtWidgets.QWidget()
 
-    def set_enabled(self, state):
-        self.value_widget.setEnabled(state)
-
     def get_scene_value(self):
         value = XPlug.get_value(self.plug)
-        # print(self.plug, value, xnode.get_plug_type(self.plug))
         return value
 
     def set_scene_value(self, value):
@@ -121,7 +116,7 @@ class StrWidget(PlugWidget):
 
     def create_value_widget(self):
         widget = QtWidgets.QLineEdit()
-        widget.setMinimumWidth(widgets.WIDGET_MINIMUM_WIDTH * 2)
+        widget.setFixedWidth(widgets.WIDGET_MINIMUM_WIDTH * 3)
         palette = widget.palette()
         palette.setColor(
             QtGui.QPalette.ColorRole.Base,
@@ -215,7 +210,7 @@ class EnumWidget(PlugWidget):
         enum_names = enum_names_str.split(':')
 
         widget = QtWidgets.QComboBox()
-        widget.setMinimumWidth(widgets.WIDGET_MINIMUM_WIDTH)
+        widget.setFixedWidth(widgets.WIDGET_MINIMUM_WIDTH * 3)
         widget.addItems(enum_names)
         widget.currentIndexChanged.connect(self.update_scene_value)
 
@@ -299,15 +294,10 @@ ATTRIBUTE_TO_CATEGORY = {
     'inheritsTransform': 'transform',
     'offsetParentMatrix': 'transform',
 
-    'overrideEnabled': 'display',
-    'overrideRGBColors': 'display',
-    'overrideColor': 'display',
-    'overrideColorRGB': 'display',
+    'drawOverride': 'display',
     'displayHandle': 'display',
     'displayLocalAxis': 'display',
     'lodVisibility': 'display',
-    'hideOnPlayback': 'display',
-    'template': 'display',
     'hiddenInOutliner': 'display',
     'useOutlinerColor': 'display',
     'outlinerColor': 'display',
@@ -380,7 +370,7 @@ ATTRIBUTE_TO_CATEGORY = {
     'inMesh': 'mesh',
 }
 
-DEFAULT_CATEGORY = 'unknown'
+DEFAULT_CATEGORY = 'other'
 
 CATEGORY_INFO = {
     'transform': {

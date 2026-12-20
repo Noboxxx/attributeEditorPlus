@@ -2,8 +2,60 @@ from PySide2 import QtWidgets, QtCore, QtGui
 from maya import cmds
 from . import utils
 
-BACKGROUND_WIDGET_COLOR = QtGui.QColor(25, 25, 25)
+BACKGROUND_WIDGET_COLOR = QtGui.QColor(35, 35, 35)
 WIDGET_MINIMUM_WIDTH = 100
+
+
+class PlugStateWidget(QtWidgets.QLabel):
+    class STATE:
+        NONE = 0
+        LOCKED = 1
+        CONNECTED = 2
+        KEYED = 3
+        KEYED_ON_FRAME = 4
+        CONSTRAINED = 5
+        PAIR_BLENDED = 6
+        EXPRESSIONED = 7
+
+    STATE_TO_COLOR = {
+        STATE.NONE: (0, 0, 0, 0),
+        STATE.LOCKED: (125, 125, 125, 255),
+        STATE.KEYED: (200, 0, 0, 255),
+        STATE.KEYED_ON_FRAME: (255, 0, 0, 255),
+        STATE.CONSTRAINED: (0, 255, 255, 255),
+        STATE.EXPRESSIONED: (125, 0, 255, 255),
+        STATE.PAIR_BLENDED: (0, 255, 0, 255),
+        STATE.CONNECTED: (255, 255, 0, 255),
+    }
+
+    STATE_TO_LABEL = {
+        STATE.NONE: '',
+        STATE.LOCKED: 'locked',
+        STATE.KEYED: 'keyed',
+        STATE.KEYED_ON_FRAME: 'keyed (on frame)',
+        STATE.CONSTRAINED: 'constrained',
+        STATE.EXPRESSIONED: 'expression',
+        STATE.PAIR_BLENDED: 'pair blend',
+        STATE.CONNECTED: 'connected',
+    }
+
+    def __init__(self, width: int = 8, height: int = 32):
+        super().__init__()
+        self.width = width
+        self.height = height
+
+        self.set_state(self.STATE.NONE)
+
+    def set_state(self, state: int):
+        color = self.STATE_TO_COLOR[state]
+        pixmap = QtGui.QPixmap(QtCore.QSize(self.width, self.height))
+        pixmap.fill(QtGui.QColor(*color))
+        self.setPixmap(pixmap)
+
+        label = self.STATE_TO_LABEL[state]
+        if label:
+            self.setToolTip(label)
+
 
 class VectorWidget(QtWidgets.QWidget):
     valuesChanged = QtCore.Signal(tuple)
@@ -29,6 +81,7 @@ class VectorWidget(QtWidgets.QWidget):
         self.spinboxes = list()
         for _ in range(size):
             spinbox = spinbox_cls()
+            spinbox.setFixedWidth(WIDGET_MINIMUM_WIDTH)
             spinbox.setMinimum(minimum)
             spinbox.setMaximum(maximum)
             spinbox.setSingleStep(step)
@@ -37,15 +90,16 @@ class VectorWidget(QtWidgets.QWidget):
             self.spinboxes.append(spinbox)
 
         main_layout = QtWidgets.QHBoxLayout()
+        main_layout.setSizeConstraint(main_layout.SetFixedSize)
         main_layout.setAlignment(QtCore.Qt.AlignLeft)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
         if title:
             label = QtWidgets.QLabel(title)
-            label.setMinimumWidth(WIDGET_MINIMUM_WIDTH)
-            main_layout.addWidget(label, stretch=0)
+            label.setFixedWidth(WIDGET_MINIMUM_WIDTH)
+            main_layout.addWidget(label)
         for spinbox in self.spinboxes:
-            main_layout.addWidget(spinbox, stretch=0)
+            main_layout.addWidget(spinbox)
 
         self.setLayout(main_layout)
 
@@ -180,7 +234,7 @@ class MatrixWidget(QtWidgets.QWidget):
         transformation_layout = QtWidgets.QVBoxLayout()
         transformation_layout.setAlignment(QtCore.Qt.AlignLeft)
         transformation_layout.setSpacing(0)
-        # transformation_layout.setContentsMargins(0, 0, 0, 0)
+        transformation_layout.setContentsMargins(0, 0, 0, 0)
         transformation_layout.addWidget(self.t_vector_widget, stretch=0)
         transformation_layout.addWidget(self.r_vector_widget, stretch=0)
         transformation_layout.addWidget(self.s_vector_widget, stretch=0)
@@ -189,7 +243,7 @@ class MatrixWidget(QtWidgets.QWidget):
         matrix_layout = QtWidgets.QVBoxLayout()
         matrix_layout.setAlignment(QtCore.Qt.AlignLeft)
         matrix_layout.setSpacing(0)
-        # matrix_layout.setContentsMargins(0, 0, 0, 0)
+        matrix_layout.setContentsMargins(0, 0, 0, 0)
         matrix_layout.addWidget(self.x_vector_widget, stretch=0)
         matrix_layout.addWidget(self.y_vector_widget, stretch=0)
         matrix_layout.addWidget(self.z_vector_widget, stretch=0)
@@ -203,6 +257,7 @@ class MatrixWidget(QtWidgets.QWidget):
         tab_widget.addTab(matrix_layout_widget, 'matrix')
 
         main_layout = QtWidgets.QVBoxLayout()
+        main_layout.setSpacing(0)
         main_layout.setAlignment(QtCore.Qt.AlignLeft)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(tab_widget, stretch=0)
@@ -241,7 +296,7 @@ class SpinBox(QtWidgets.QSpinBox):
     def __init__(self, *args, **kwargs):
         super().__init__()
         self.setButtonSymbols(self.ButtonSymbols.NoButtons)
-        self.setMinimumWidth(WIDGET_MINIMUM_WIDTH)
+        self.setFixedWidth(WIDGET_MINIMUM_WIDTH)
 
         palette = self.palette()
         palette.setColor(QtGui.QPalette.ColorRole.Base, BACKGROUND_WIDGET_COLOR)
@@ -253,8 +308,7 @@ class DoubleSpinBox(QtWidgets.QDoubleSpinBox):
     def __init__(self, *args, **kwargs):
         super().__init__()
         self.setButtonSymbols(self.ButtonSymbols.NoButtons)
-        self.setMinimumWidth(WIDGET_MINIMUM_WIDTH)
-
+        self.setFixedWidth(WIDGET_MINIMUM_WIDTH)
         palette = self.palette()
         palette.setColor(QtGui.QPalette.ColorRole.Base, BACKGROUND_WIDGET_COLOR)
         self.setPalette(palette)
